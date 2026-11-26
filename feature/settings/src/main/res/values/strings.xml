@@ -39,7 +39,7 @@
     <string name="settings_system_bridges_section">Focus Modes &amp; Samsung Routines</string>
     <string name="settings_zen_integration_label">Activate Pekmen Focus DND rule automatically</string>
     <string name="settings_dnd_policy_access_title">Do Not Disturb access</string>
-    <string name="settings_routine_keyword_label">Include [PekmenFocus] keyword tag in notifications</string>
+    <string name="settings_routine_keyword_label">Enable routine notifications</string>
 
     <string name="settings_privacy_section">Privacy &amp; Open Source</string>
     <string name="settings_privacy_offline_body">Offline-first by default. Zero INTERNET permission is declared in standard builds; your focus, learning, planner data, and local backups stay on your device under AGPL-3.0.</string>
@@ -48,4 +48,8 @@
     <string name="settings_cd_increase_rollover">Increase day boundary hour</string>
     <string name="settings_symbol_minus" translatable="false">−</string>
     <string name="settings_symbol_plus" translatable="false">+</string>
+    <string name="settings_profile_dnd">Do Not Disturb for this profile</string>
+    <string name="settings_profile_dnd_grant">Allow Do Not Disturb access</string>
+    <string name="settings_profile_dnd_global">Enable the Focus DND integration in Settings to apply this preference.</string>
+    <string name="settings_routine_profile_codes">Copy routine codes for %1$s</string>
 </resources>

@@ -54,24 +54,6 @@ class FocusNotificationManager(
         isCountdown: Boolean,
         chronometerBaseWallMs: Long
     ) {
-        showRunningNotification(
-            sessionId = sessionId,
-            profileName = profileName,
-            phase = phase,
-            isCountdown = isCountdown,
-            chronometerBaseWallMs = chronometerBaseWallMs,
-            routineSubtext = null
-        )
-    }
-
-    override fun showRunningNotification(
-        sessionId: String,
-        profileName: String,
-        phase: FocusPhase,
-        isCountdown: Boolean,
-        chronometerBaseWallMs: Long,
-        routineSubtext: String?
-    ) {
         if (!permissionChecker.hasNotificationPermission()) return
         ensureChannels()
 
@@ -80,7 +62,6 @@ class FocusNotificationManager(
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(context.getString(R.string.notif_running_title, profileName, phaseLabel))
             .setContentText(context.getString(R.string.notif_running_body))
-            .apply { if (!routineSubtext.isNullOrBlank()) setSubText(routineSubtext) }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(true)
@@ -113,24 +94,6 @@ class FocusNotificationManager(
         netFocusSec: Long,
         interruptedByReboot: Boolean
     ) {
-        showPausedNotification(
-            sessionId = sessionId,
-            profileName = profileName,
-            phase = phase,
-            netFocusSec = netFocusSec,
-            interruptedByReboot = interruptedByReboot,
-            routineSubtext = null
-        )
-    }
-
-    override fun showPausedNotification(
-        sessionId: String,
-        profileName: String,
-        phase: FocusPhase,
-        netFocusSec: Long,
-        interruptedByReboot: Boolean,
-        routineSubtext: String?
-    ) {
         if (!permissionChecker.hasNotificationPermission()) return
         ensureChannels()
 
@@ -151,7 +114,6 @@ class FocusNotificationManager(
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(title)
             .setContentText(body)
-            .apply { if (!routineSubtext.isNullOrBlank()) setSubText(routineSubtext) }
             .setOngoing(true)
             .setOnlyAlertOnce(!interruptedByReboot)
             .setUsesChronometer(false)
@@ -179,22 +141,6 @@ class FocusNotificationManager(
         completedPhase: FocusPhase,
         nextPhase: FocusPhase?
     ) {
-        showAwaitingNextPhaseNotification(
-            sessionId = sessionId,
-            profileName = profileName,
-            completedPhase = completedPhase,
-            nextPhase = nextPhase,
-            routineSubtext = null
-        )
-    }
-
-    override fun showAwaitingNextPhaseNotification(
-        sessionId: String,
-        profileName: String,
-        completedPhase: FocusPhase,
-        nextPhase: FocusPhase?,
-        routineSubtext: String?
-    ) {
         if (!permissionChecker.hasNotificationPermission()) return
         ensureChannels()
 
@@ -208,7 +154,6 @@ class FocusNotificationManager(
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(context.getString(R.string.notif_awaiting_title, profileName))
             .setContentText(body)
-            .apply { if (!routineSubtext.isNullOrBlank()) setSubText(routineSubtext) }
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(buildPublicVersion())
@@ -255,6 +200,37 @@ class FocusNotificationManager(
             .build()
 
         postSafely(NOTIFICATION_ID_TRANSITION_ALERT, notification)
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun showRoutineEvent(code: String) {
+        if (!permissionChecker.hasNotificationPermission()) return
+        publish {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return@publish
+            val title = context.getString(R.string.channel_focus_automation)
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_AUTOMATION, title, NotificationManager.IMPORTANCE_LOW).apply {
+                    setShowBadge(false)
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_AUTOMATION)
+                .setSmallIcon(R.drawable.ic_stat_focus)
+                .setContentTitle(title)
+                .setContentText(code)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                .setSilent(true)
+                .setTimeoutAfter(AUTOMATION_TIMEOUT_MS)
+                .build()
+            try {
+                // Each committed transition is a separate notification.
+                val tag = java.util.UUID.randomUUID().toString()
+                notificationManager.notify(tag, NOTIFICATION_ID_AUTOMATION, notification)
+            } catch (_: SecurityException) {
+                // Notification permission can change between the check and the post.
+            }
+        }
     }
 
     override fun cancelAllSessionNotifications() = publish {
@@ -325,6 +301,9 @@ class FocusNotificationManager(
     }
 
     private companion object {
+        const val CHANNEL_AUTOMATION = "pekmen_focus_automation"
+        const val NOTIFICATION_ID_AUTOMATION = 1003
+        const val AUTOMATION_TIMEOUT_MS = 30_000L
         const val CHANNEL_ONGOING = "pekmen_focus_ongoing"
         const val CHANNEL_TRANSITIONS = "pekmen_focus_transitions"
         const val NOTIFICATION_ID_ONGOING = 1001

@@ -20,6 +20,7 @@ import net.pekmen.one.core.model.SessionLearningLink
 import net.pekmen.one.core.model.TaskStatus
 import net.pekmen.one.core.model.TopicStatus
 import net.pekmen.one.core.model.UserPreferences
+import net.pekmen.one.core.platform.samsung.RoutineFocusEvent
 import net.pekmen.one.core.model.UuidV7
 import java.time.LocalDate
 
@@ -263,7 +264,7 @@ internal class FocusSessionTransitionsHelper(
                 )
             )
             sessionDao.updateSession(paused)
-            return TransitionEffect.Paused(paused, active.profile, interruptedByReboot = true)
+            return TransitionEffect.Paused(paused, active.profile, interruptedByReboot = true, emitRoutine = true)
         }
 
         val elapsedSinceStart = (nowElapsed - openSeg.startedAtElapsedMs).coerceAtLeast(0L)
@@ -392,7 +393,12 @@ internal class FocusSessionTransitionsHelper(
         )
         sessionDao.updateSession(updated)
         val totals = FocusSessionMathHelper.computeSegmentTotalsMs(active.segments)
-        return TransitionEffect.Running(updated, active.profile, seg, totals.first, alertPhase)
+        val event = when {
+            nextPhase == FocusPhase.FOCUS -> RoutineFocusEvent.FOCUS_RESUME
+            alertPhase == FocusPhase.FOCUS -> RoutineFocusEvent.FOCUS_BREAK
+            else -> null
+        }
+        return TransitionEffect.Running(updated, active.profile, seg, totals.first, alertPhase, event)
     }
 
     private companion object {

@@ -1,6 +1,8 @@
 package net.pekmen.one.feature.settings
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +14,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import net.pekmen.one.core.designsystem.format.localizedName
+import net.pekmen.one.core.model.FocusProfile
+import net.pekmen.one.core.platform.samsung.RoutineFocusEvent
 import net.pekmen.one.core.platform.samsung.SamsungRoutineBridgeHelper
 
 @Composable
@@ -27,7 +36,8 @@ internal fun ZenAndSamsungBridgeCard(
     hasPolicyAccess: Boolean,
     onToggleZenIntegration: (Boolean) -> Unit,
     onToggleRoutineKeyword: (Boolean) -> Unit,
-    onOpenDndPolicySettings: () -> Unit
+    onOpenDndPolicySettings: () -> Unit,
+    profiles: List<FocusProfile>
 ) {
     val context = LocalContext.current
     val setupSteps = remember(context) { SamsungRoutineBridgeHelper.oneUiSetupSteps(context) }
@@ -73,6 +83,27 @@ internal fun ZenAndSamsungBridgeCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (routineKeywordEnabled) profiles.forEach { RoutineProfileCodes(it) }
+        }
+    }
+}
+
+@Composable
+private fun RoutineProfileCodes(profile: FocusProfile) {
+    var expanded by remember(profile.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    TextButton(onClick = { expanded = !expanded }) {
+        Text(stringResource(R.string.settings_routine_profile_codes, profile.localizedName()))
+    }
+    if (expanded) {
+        RoutineFocusEvent.entries.forEach { event ->
+            val code = SamsungRoutineBridgeHelper.keyword(profile, event)
+            TextButton(
+                onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText(code, code))
+                }
+            ) { Text(code) }
         }
     }
 }

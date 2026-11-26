@@ -19,7 +19,8 @@
     <string name="tile_focus_subtitle_paused">Paused · Tap to resume</string>
     <string name="tile_focus_subtitle_awaiting">Phase complete · Tap for next</string>
 
-    <string name="routine_guide_step_trigger">1. In Samsung Modes &amp; Routines, add an If condition: Notification received from Pekmen One containing [PekmenFocus:STUDY:RUNNING].</string>
-    <string name="routine_guide_step_effects">2. Set Then actions such as Do Not Disturb, Grayscale, or App restrictions while focusing.</string>
+    <string name="routine_guide_step_trigger">In Samsung Modes &amp; Routines, choose Notification received from Pekmen One and use a profile code below as the keyword.</string>
+    <string name="routine_guide_step_effects">Use START or RESUME to enable an action. Use PAUSE, BREAK or END for a companion routine that disables it.</string>
     <string name="routine_guide_step_shortcut">3. To launch Pekmen One from a routine, choose Apps &gt; Open app or Do app action and pick a Pekmen One shortcut.</string>
+    <string name="channel_focus_automation">Focus automation</string>
 </resources>

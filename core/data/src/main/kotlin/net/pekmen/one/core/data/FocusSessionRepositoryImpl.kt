@@ -30,6 +30,8 @@ import net.pekmen.one.core.platform.FocusNotificationGateway
 import net.pekmen.one.core.platform.FocusZenTileGateway
 import net.pekmen.one.core.platform.NoOpFocusZenTileGateway
 import net.pekmen.one.core.platform.ProfileNameProvider
+import net.pekmen.one.core.platform.samsung.RoutineFocusEvent
+import net.pekmen.one.core.platform.samsung.SamsungRoutineBridgeHelper
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusSessionRepositoryImpl(
@@ -107,7 +109,8 @@ class FocusSessionRepositoryImpl(
                     session = session,
                     profile = profile,
                     openSegment = segment,
-                    totalFocusMs = 0L
+                    totalFocusMs = 0L,
+                    routineEvent = RoutineFocusEvent.FOCUS_START
                 ),
                 nowWall = nowWall,
                 nowElapsed = nowElapsed,
@@ -151,7 +154,9 @@ class FocusSessionRepositoryImpl(
                     )
                 )
                 sessionDao.updateSession(updatedSession)
-                pausedEffect = TransitionEffect.Paused(updatedSession, active.profile, interruptedByReboot = false)
+                pausedEffect = TransitionEffect.Paused(
+                    updatedSession, active.profile, interruptedByReboot = false, emitRoutine = true
+                )
             }
 
             dispatchEffect(pausedEffect, prefs, nowWall, nowElapsed)
@@ -205,7 +210,11 @@ class FocusSessionRepositoryImpl(
                 )
                 sessionDao.updateSession(updatedSession)
                 val totals = FocusSessionMathHelper.computeSegmentTotalsMs(active.segments)
-                outcome = TransitionEffect.Running(updatedSession, active.profile, newSegment, totals.first)
+                val event = if (currentPhase == FocusPhase.FOCUS) RoutineFocusEvent.FOCUS_RESUME
+                else RoutineFocusEvent.FOCUS_BREAK
+                outcome = TransitionEffect.Running(
+                    updatedSession, active.profile, newSegment, totals.first, routineEvent = event
+                )
             }
 
             dispatchEffect(outcome, prefs, nowWall, nowElapsed)
@@ -286,13 +295,15 @@ class FocusSessionRepositoryImpl(
         bookEndPage: Int?,
         markTopicMastered: Boolean
     ): FocusSession? = stateMutex.withLock {
+        val prefs = preferencesDataStore.preferences.first()
         val ownerId = LearningOutboxEncoder.normalizeOwner(
-            preferencesDataStore.preferences.first().activeOwnerUserId
+            prefs.activeOwnerUserId
         )
         val nowWall = timeProvider.wallTimeMs()
         val nowElapsed = timeProvider.elapsedRealtimeMs()
         val bootCount = timeProvider.bootCount()
         var completed: FocusSessionEntity? = null
+        var completedProfile: FocusProfileEntity? = null
 
         database.withTransaction {
             val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId)
@@ -340,26 +351,24 @@ class FocusSessionRepositoryImpl(
                     )
                 )
                 completed = updatedSession
+                completedProfile = active.profile
             }
         }
 
-        if (completed != null) {
-            alarmGateway.cancelPhaseEnd()
-            notificationGateway.cancelAllSessionNotifications()
-            zenTileGateway.deactivate()
-        }
+        completedProfile?.let { retireSession(it, prefs) }
         completed?.toDomain()
     }
 
     override suspend fun discardActiveSession() {
         stateMutex.withLock {
+            val prefs = preferencesDataStore.preferences.first()
             val ownerId = LearningOutboxEncoder.normalizeOwner(
-                preferencesDataStore.preferences.first().activeOwnerUserId
+                prefs.activeOwnerUserId
             )
             val nowWall = timeProvider.wallTimeMs()
             val nowElapsed = timeProvider.elapsedRealtimeMs()
             val bootCount = timeProvider.bootCount()
-            var discarded = false
+            var discardedProfile: FocusProfileEntity? = null
             database.withTransaction {
                 val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId) ?: return@withTransaction
                 val openSeg = active.segments.lastOrNull { it.endedAtWallMs == null }
@@ -379,13 +388,20 @@ class FocusSessionRepositoryImpl(
                     )
                 )
                 sessionDao.updateSession(abandoned)
-                discarded = true
+                discardedProfile = active.profile
             }
-            if (discarded) {
-                alarmGateway.cancelPhaseEnd()
-                notificationGateway.cancelAllSessionNotifications()
-                zenTileGateway.deactivate()
-            }
+            discardedProfile?.let { retireSession(it, prefs) }
+        }
+    }
+
+    private fun retireSession(profile: FocusProfileEntity, prefs: UserPreferences) {
+        alarmGateway.cancelPhaseEnd()
+        notificationGateway.cancelAllSessionNotifications()
+        zenTileGateway.deactivate()
+        if (prefs.routineKeywordEnabled) {
+            notificationGateway.showRoutineEvent(
+                SamsungRoutineBridgeHelper.keyword(profile.toDomain(), RoutineFocusEvent.FOCUS_END)
+            )
         }
     }
 

@@ -134,18 +134,9 @@ Never call `NotificationManager.setInterruptionFilter(...)` anywhere. Always inv
    FocusQuickSettingsTileService.requestTileUpdate(appContext)
    ```
 
-3. **In `FocusNotificationManager` (`showRunningNotification`, `showPausedNotification`, `showAwaitingNextPhaseNotification`):**
-   Pass optional `routineSubtext: String?` computed via:
-   ```kotlin
-   val routineSubtext = SamsungRoutineBridgeHelper.appendKeywordSubtext(
-       baseSubtext = null,
-       routineKeywordEnabled = prefs.routineKeywordEnabled,
-       slug = profile.builtInSlug,
-       status = sessionStatus,
-       phase = phase
-   )
-   builder.setSubText(routineSubtext)
-   ```
+3. **Samsung routine events:** When enabled, committed transitions post a separate silent notification
+   through `showRoutineEvent`. The profile code is in the main text. State restoration updates the
+   ongoing timer without replaying events. One UI matching requires device verification.
 
 ---
 
@@ -292,17 +283,19 @@ Required EN + TR strings for `feature/settings/src/main/res/values/strings.xml` 
   - `settings_system_bridges_section`: `Focus Modes & Samsung Routines`
   - `settings_zen_integration_label`: `Activate Pekmen Focus DND rule automatically`
   - `settings_dnd_policy_access_title`: `Do Not Disturb access`
-  - `settings_routine_keyword_label`: `Include [PekmenFocus] keyword tag in notifications`
+  - `settings_routine_keyword_label`: `Enable routine notifications`
 - TR:
   - `settings_system_bridges_section`: `Odak Modları ve Samsung Rutinleri`
   - `settings_zen_integration_label`: `Pekmen Odak Rahatsız Etmeyin kuralını otomatik etkinleştir`
   - `settings_dnd_policy_access_title`: `Rahatsız Etmeyin erişimi`
-  - `settings_routine_keyword_label`: `Bildirimlere [PekmenFocus] anahtar etiketini ekle`
+  - `settings_routine_keyword_label`: `Rutin bildirimlerini etkinleştir`
 
 ---
 
 ## 6. One UI Modes & Routines End-User Setup Notes
 1. **Quick Settings Tile**: Open Samsung Quick Settings -> Edit -> drag **Pekmen Focus** (`Pekmen Odak`) into active tiles to monitor Focus state or pause/resume with one tap.
 2. **Start Focus from a Routine**: Modes & Routines -> Routines -> `+` -> **Then** -> **Apps** -> **Open app or Do app action** -> pick **Study Pomodoro**, **Work Focus**, **Sleep Custom**, or **Toggle Focus**.
-3. **Trigger Device Actions from Pekmen Focus**: Enable **Include [PekmenFocus] keyword tag in notifications** in Pekmen Settings, then in Modes & Routines create a routine with **If -> Notification received -> App: Pekmen One -> Keyword: `[PekmenFocus:STUDY:RUNNING]`** (or `WORK` / `SLEEP`), and pair with **Do Not Disturb**, **Grayscale**, or **App restrictions**.
+3. **Trigger device actions from Pekmen Focus.** Enable routine notifications and copy a profile code from Settings.
+   Set a Samsung notification keyword condition. Use start or resume for enabling an action, and pause, break or end
+   for a companion routine that disables the action.
 4. **Strict Offline & Non-Invasive Design**: Zero Knox Device Owner, zero AccessibilityService, zero undocumented Samsung SDKs, and zero calls to `NotificationManager.setInterruptionFilter(INTERRUPTION_FILTER_ALL)`.

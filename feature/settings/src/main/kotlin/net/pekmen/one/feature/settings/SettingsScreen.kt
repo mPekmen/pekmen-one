@@ -183,7 +183,8 @@ fun SettingsScreen(
                     hasPolicyAccess = state.diagnostics.hasNotificationPolicyAccess,
                     onToggleZenIntegration = onToggleZenIntegration,
                     onToggleRoutineKeyword = onToggleRoutineKeyword,
-                    onOpenDndPolicySettings = { openDndPolicySettings(context) }
+                    onOpenDndPolicySettings = { openDndPolicySettings(context) },
+                    profiles = state.profiles
                 )
             }
 
@@ -224,7 +225,9 @@ fun SettingsScreen(
             existingProfile = state.editingProfile,
             errorMessageRes = state.profileErrorRes,
             onDismiss = onDismissProfileEditor,
-            onSave = onSaveProfile
+            onSave = onSaveProfile,
+            hasPolicyAccess = state.diagnostics.hasNotificationPolicyAccess,
+            zenIntegrationEnabled = state.preferences.zenIntegrationEnabled
         )
     }
 }

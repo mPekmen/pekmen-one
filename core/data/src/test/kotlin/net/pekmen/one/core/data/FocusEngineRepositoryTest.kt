@@ -94,6 +94,57 @@ class FocusEngineRepositoryTest {
     }
 
     @Test
+    fun customProfileDndCanBeChangedAndUnspecifiedEditsPreserveIt() = runTest {
+        val (profiles, _, _) = buildRepos(this)
+        val request = SaveProfileRequest(
+            customName = "Reading",
+            colorHex = 0xFF8B7CF6,
+            defaultMode = FocusSessionMode.POMODORO,
+            workMinutes = 25,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 15,
+            cyclesBeforeLongBreak = 4
+        )
+        assertFalse(profiles.saveProfile(request).getOrThrow().dndEnabled)
+        val enabled = profiles.saveProfile(request.copy(dndEnabled = true)).getOrThrow()
+        assertTrue(enabled.dndEnabled)
+        val edit = request.copy(existingId = enabled.id, customName = "Deep reading")
+        assertTrue(profiles.saveProfile(edit).getOrThrow().dndEnabled)
+        profiles.saveProfile(edit.copy(dndEnabled = false)).getOrThrow()
+        assertFalse(profiles.profiles.first().single { it.id == enabled.id }.dndEnabled)
+    }
+
+    @Test
+    fun routineEventsAreOrderedAndRepeatedCommandsDoNotPublishAgain() = runTest {
+        val (_, sessions, _) = buildRepos(this)
+        dataStore.setRoutineKeywordEnabled(true)
+        sessions.startSession(BuiltInProfiles.STUDY_ID, FocusSessionMode.POMODORO).getOrThrow()
+        assertTrue(sessions.startSession(BuiltInProfiles.STUDY_ID, FocusSessionMode.POMODORO).isFailure)
+        fakeTime.advanceBy(2_000)
+        sessions.pauseActiveSession()
+        sessions.pauseActiveSession()
+        sessions.resumeActiveSession()
+        sessions.resumeActiveSession()
+        sessions.reconcileActiveSessionAfterBootOrWake()
+        val running = requireNotNull(sessions.activeSession.first())
+        fakeTime.advanceBy(25 * 60_000L)
+        val segmentId = requireNotNull(running.openSegment).id
+        sessions.handlePhaseTimerExpired(running.session.id, segmentId)
+        sessions.handlePhaseTimerExpired(running.session.id, segmentId)
+        sessions.startAwaitingNextPhase()
+        sessions.completeActiveSession()
+        sessions.completeActiveSession()
+        assertEquals(
+            listOf("START", "PAUSE", "RESUME", "BREAK", "END").map { "PEKMEN_STUDY_FOCUS_$it" },
+            fakeNotifications.routineEvents
+        )
+        dataStore.setRoutineKeywordEnabled(false)
+        sessions.startSession(BuiltInProfiles.STUDY_ID, FocusSessionMode.STOPWATCH).getOrThrow()
+        sessions.discardActiveSession()
+        assertEquals(5, fakeNotifications.routineEvents.size)
+    }
+
+    @Test
     fun `stopwatch excludes paused gaps from net focus seconds`() = runTest {
         val (_, sessions, _) = buildRepos(this)
 
@@ -351,6 +402,11 @@ class FocusEngineRepositoryTest {
 
     private class FakeNotificationGateway : FocusNotificationGateway {
         var lastPausedWasReboot: Boolean = false
+        val routineEvents = mutableListOf<String>()
+
+        override fun showRoutineEvent(code: String) {
+            routineEvents.add(code)
+        }
 
         override fun showRunningNotification(
             sessionId: String,

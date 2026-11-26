@@ -1,8 +1,10 @@
 package net.pekmen.one.core.platform
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.app.AutomaticZenRule
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -29,7 +31,7 @@ import net.pekmen.one.core.platform.samsung.FocusShortcutCommand
 import net.pekmen.one.core.platform.samsung.FocusTileBridgeProvider
 import net.pekmen.one.core.platform.samsung.FocusTileStateBridge
 import net.pekmen.one.core.platform.samsung.FocusTileStatus
-import net.pekmen.one.core.platform.samsung.RoutineFocusState
+import net.pekmen.one.core.platform.samsung.RoutineFocusEvent
 import net.pekmen.one.core.platform.samsung.SamsungRoutineBridgeHelper
 import net.pekmen.one.core.platform.zen.AndroidFocusZenRuleGateway
 import net.pekmen.one.core.platform.zen.FocusZenRuleGateway
@@ -317,81 +319,43 @@ class SystemBridgesTest {
     }
 
     @Test
-    fun `samsung routine bridge helper formats keyword tags only when enabled`() {
-        assertNull(
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = false,
-                slug = BuiltInProfileSlug.STUDY,
-                status = FocusSessionStatus.RUNNING,
-                phase = FocusPhase.FOCUS
-            )
+    fun routineNotificationUsesMainTextAndAccountGate() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        var allowed = true
+        val gateway = FocusNotificationManager(
+            app, SystemPermissionChecker(app), FakeLauncherActivity::class.java,
+            publish = { if (allowed) it() }
         )
-        assertEquals(
-            "Timer is running",
-            SamsungRoutineBridgeHelper.appendKeywordSubtext(
-                baseSubtext = "Timer is running",
-                routineKeywordEnabled = false,
-                slug = BuiltInProfileSlug.STUDY,
-                status = FocusSessionStatus.RUNNING,
-                phase = FocusPhase.FOCUS
-            )
-        )
+        val start = SamsungRoutineBridgeHelper.keyword(studyProfile, RoutineFocusEvent.FOCUS_START)
+        val end = SamsungRoutineBridgeHelper.keyword(studyProfile, RoutineFocusEvent.FOCUS_END)
+        gateway.showRoutineEvent(start)
+        gateway.showRoutineEvent(end)
+        allowed = false
+        gateway.showRoutineEvent("blocked")
+        val notifications = shadowOf(notificationManager).allNotifications
+        assertEquals(2, notifications.size)
+        assertEquals(setOf(start, end), notifications.map {
+            it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        }.toSet())
+        assertTrue(notifications.all { it.extras.getCharSequence(Notification.EXTRA_SUB_TEXT) == null })
+    }
 
-        assertEquals(
-            "[PekmenFocus:STUDY:RUNNING]",
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.STUDY,
-                status = FocusSessionStatus.RUNNING,
-                phase = FocusPhase.FOCUS
-            )
+    @Test
+    fun routineCodesAreStableAndDistinctForCustomProfiles() {
+        val custom = studyProfile.copy(
+            id = "profile-a",
+            builtInSlug = BuiltInProfileSlug.CUSTOM,
+            customName = "English"
         )
+        val event = RoutineFocusEvent.FOCUS_START
+        assertEquals("PEKMEN_STUDY_FOCUS_START", SamsungRoutineBridgeHelper.keyword(studyProfile, event))
+        assertEquals("PEKMEN_profile-a_FOCUS_START", SamsungRoutineBridgeHelper.keyword(custom, event))
         assertEquals(
-            "[PekmenFocus:WORK:PAUSED]",
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.WORK,
-                status = FocusSessionStatus.PAUSED,
-                phase = FocusPhase.FOCUS
-            )
+            SamsungRoutineBridgeHelper.keyword(custom, event),
+            SamsungRoutineBridgeHelper.keyword(custom.copy(customName = "Türkçe"), event)
         )
-        assertEquals(
-            "[PekmenFocus:SLEEP:BREAK]",
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.SLEEP,
-                status = FocusSessionStatus.RUNNING,
-                phase = FocusPhase.SHORT_BREAK
-            )
-        )
-        assertEquals(
-            "[PekmenFocus:PERSONAL:AWAITING]",
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.PERSONAL,
-                status = FocusSessionStatus.AWAITING_NEXT_PHASE,
-                phase = FocusPhase.FOCUS
-            )
-        )
-        assertEquals(
-            "[PekmenFocus:CUSTOM:STOPPED]",
-            SamsungRoutineBridgeHelper.formatKeywordTag(
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.CUSTOM,
-                state = RoutineFocusState.STOPPED
-            )
-        )
-        assertEquals(
-            "Focus · [PekmenFocus:STUDY:RUNNING]",
-            SamsungRoutineBridgeHelper.appendKeywordSubtext(
-                baseSubtext = "Focus",
-                routineKeywordEnabled = true,
-                slug = BuiltInProfileSlug.STUDY,
-                status = FocusSessionStatus.RUNNING,
-                phase = FocusPhase.FOCUS
-            )
-        )
-        assertEquals(3, SamsungRoutineBridgeHelper.oneUiSetupSteps(app).size)
+        assertEquals("PEKMEN_profile-b_FOCUS_START",
+            SamsungRoutineBridgeHelper.keyword(custom.copy(id = "profile-b"), event))
     }
 
     @Test
@@ -407,6 +371,8 @@ class SystemBridgesTest {
         val steps = SamsungRoutineBridgeHelper.oneUiSetupSteps(app)
         assertEquals(3, steps.size)
         assertTrue(steps.first().contains("Samsung Modlar ve Rutinler"))
+        assertEquals("PEKMEN_STUDY_FOCUS_START",
+            SamsungRoutineBridgeHelper.keyword(studyProfile, RoutineFocusEvent.FOCUS_START))
     }
 
     class FakeLauncherActivity : Activity()

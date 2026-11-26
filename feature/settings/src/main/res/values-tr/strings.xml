@@ -39,11 +39,15 @@
     <string name="settings_system_bridges_section">Odak Modları ve Samsung Rutinleri</string>
     <string name="settings_zen_integration_label">Pekmen Odak Rahatsız Etmeyin kuralını otomatik etkinleştir</string>
     <string name="settings_dnd_policy_access_title">Rahatsız Etmeyin erişimi</string>
-    <string name="settings_routine_keyword_label">Bildirimlere [PekmenFocus] anahtar etiketini ekle</string>
+    <string name="settings_routine_keyword_label">Rutin bildirimlerini etkinleştir</string>
 
     <string name="settings_privacy_section">Gizlilik ve Açık Kaynak</string>
     <string name="settings_privacy_offline_body">Varsayılan olarak çevrimdışı önceliklidir. Standart derlemelerde INTERNET izni istenmez; odak, öğrenme, planlayıcı verileriniz ve yerel yedekleriniz AGPL-3.0 kapsamında cihazınızda kalır.</string>
 
     <string name="settings_cd_decrease_rollover">Gün dönümü saatini azalt</string>
     <string name="settings_cd_increase_rollover">Gün dönümü saatini artır</string>
+    <string name="settings_profile_dnd">Bu profil için Rahatsız Etmeyin</string>
+    <string name="settings_profile_dnd_grant">Rahatsız Etmeyin erişimi ver</string>
+    <string name="settings_profile_dnd_global">Bu tercihi uygulamak için Ayarlar’dan Odak DND entegrasyonunu aç.</string>
+    <string name="settings_routine_profile_codes">%1$s için rutin kodlarını kopyala</string>
 </resources>

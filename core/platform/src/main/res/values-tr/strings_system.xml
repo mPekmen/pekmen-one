@@ -19,7 +19,8 @@
     <string name="tile_focus_subtitle_paused">Duraklatıldı · Devam için dokunun</string>
     <string name="tile_focus_subtitle_awaiting">Aşama bitti · Sonraki için dokunun</string>
 
-    <string name="routine_guide_step_trigger">1. Samsung Modlar ve Rutinler uygulamasında Eğer koşulu ekleyin: Pekmen One bildiriminde [PekmenFocus:STUDY:RUNNING] anahtar sözcüğü.</string>
-    <string name="routine_guide_step_effects">2. O zaman eylemi olarak odak boyunca Rahatsız Etmeyin, Gri Tonlama veya Uygulama kısıtlaması seçin.</string>
+    <string name="routine_guide_step_trigger">Samsung Modlar ve Rutinler’de Pekmen One bildirimi alındığında koşulunu seç ve aşağıdaki bir profil kodunu anahtar sözcük olarak kullan.</string>
+    <string name="routine_guide_step_effects">Eylemi açmak için START veya RESUME kodunu kullan. Eylemi kapatan ayrı rutin için PAUSE, BREAK veya END kodunu kullan.</string>
     <string name="routine_guide_step_shortcut">3. Bir rutinden Pekmen One başlatmak için Uygulamalar &gt; Uygulama aç veya Uygulama eylemi seçip bir Pekmen One kısayolu atayın.</string>
+    <string name="channel_focus_automation">Odak otomasyonu</string>
 </resources>

@@ -96,6 +96,7 @@ class FocusProfileRepositoryImpl(
                 shortBreakMinutes = shortBreak,
                 longBreakMinutes = longBreak,
                 cyclesBeforeLongBreak = cycles,
+                dndEnabled = request.dndEnabled ?: existing.dndEnabled,
                 sync = existing.sync.copy(
                     clientUpdatedAtMs = now,
                     version = existing.sync.version + 1L,
@@ -124,7 +125,7 @@ class FocusProfileRepositoryImpl(
             shortBreakMinutes = shortBreak,
             longBreakMinutes = longBreak,
             cyclesBeforeLongBreak = cycles,
-            dndEnabled = false,
+            dndEnabled = request.dndEnabled ?: false,
             sortOrder = nextSortOrder,
             isArchived = false,
             sync = SyncMetadataEntity(

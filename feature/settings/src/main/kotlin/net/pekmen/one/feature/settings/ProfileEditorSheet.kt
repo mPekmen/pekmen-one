@@ -25,6 +25,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -62,10 +63,13 @@ fun ProfileEditorSheet(
     existingProfile: FocusProfile?,
     errorMessageRes: Int?,
     onDismiss: () -> Unit,
-    onSave: (SaveProfileRequest) -> Unit
+    onSave: (SaveProfileRequest) -> Unit,
+    hasPolicyAccess: Boolean = false,
+    zenIntegrationEnabled: Boolean = false
 ) {
     val context = LocalContext.current
     val initialName = resolveInitialProfileName(existingProfile, context)
+    var dndEnabled by remember(existingProfile?.id) { mutableStateOf(existingProfile?.dndEnabled ?: false) }
 
     var nameText by remember(existingProfile?.id) { mutableStateOf(initialName) }
     var colorHex by remember(existingProfile?.id) {
@@ -124,6 +128,7 @@ fun ProfileEditorSheet(
                 onCyclesChange = { cyclesText = it }
             )
 
+            ProfileDndSetting(dndEnabled, { dndEnabled = it }, hasPolicyAccess, zenIntegrationEnabled)
             ProfileEditorActions(
                 onDismiss = onDismiss,
                 onConfirm = {
@@ -143,13 +148,30 @@ fun ProfileEditorSheet(
                             workMinutes = workMinText.toIntOrNull() ?: 25,
                             shortBreakMinutes = shortBreakText.toIntOrNull() ?: 5,
                             longBreakMinutes = longBreakText.toIntOrNull() ?: 15,
-                            cyclesBeforeLongBreak = cyclesText.toIntOrNull() ?: 4
+                            cyclesBeforeLongBreak = cyclesText.toIntOrNull() ?: 4,
+                            dndEnabled = dndEnabled
                         )
                     )
                 }
             )
         }
     }
+}
+
+@Composable
+private fun ProfileDndSetting(enabled: Boolean, onChange: (Boolean) -> Unit, hasAccess: Boolean, zenEnabled: Boolean) {
+    val context = LocalContext.current
+    SwitchSettingRow(
+        label = stringResource(R.string.settings_profile_dnd),
+        checked = enabled,
+        onCheckedChange = onChange
+    )
+    if (enabled && !hasAccess) {
+        TextButton(onClick = { openDndPolicySettings(context) }) {
+            Text(stringResource(R.string.settings_profile_dnd_grant))
+        }
+    }
+    if (enabled && !zenEnabled) Text(stringResource(R.string.settings_profile_dnd_global))
 }
 
 private fun resolveInitialProfileName(profile: FocusProfile?, context: android.content.Context): String {

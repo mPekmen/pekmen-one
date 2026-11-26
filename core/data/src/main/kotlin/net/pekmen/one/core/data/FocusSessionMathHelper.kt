@@ -15,6 +15,7 @@ import net.pekmen.one.core.platform.FocusZenTileGateway
 import net.pekmen.one.core.platform.NoOpFocusZenTileGateway
 import net.pekmen.one.core.platform.ProfileNameProvider
 import net.pekmen.one.core.platform.samsung.SamsungRoutineBridgeHelper
+import net.pekmen.one.core.platform.samsung.RoutineFocusEvent
 
 internal data class PlatformGateways(
     val notificationGateway: FocusNotificationGateway,
@@ -30,13 +31,15 @@ internal sealed interface TransitionEffect {
         val profile: FocusProfileEntity,
         val openSegment: FocusSessionSegmentEntity,
         val totalFocusMs: Long,
-        val completedPhaseAlert: FocusPhase? = null
+        val completedPhaseAlert: FocusPhase? = null,
+        val routineEvent: RoutineFocusEvent? = null
     ) : TransitionEffect
 
     data class Paused(
         val session: FocusSessionEntity,
         val profile: FocusProfileEntity,
-        val interruptedByReboot: Boolean
+        val interruptedByReboot: Boolean,
+        val emitRoutine: Boolean = false
     ) : TransitionEffect
 
     data class Awaiting(
@@ -117,14 +120,12 @@ internal object FocusSessionMathHelper {
                 gateways.alarmGateway.cancelPhaseEnd()
                 val domainProfile = effect.profile.toDomain()
                 val phase = FocusPhase.valueOf(effect.session.currentPhase)
-                val subtext = routineSubtextFor(gateways.prefs, domainProfile, FocusSessionStatus.PAUSED, phase)
                 gateways.notificationGateway.showPausedNotification(
                     sessionId = effect.session.id,
                     profileName = gateways.profileNameProvider.resolve(domainProfile),
                     phase = phase,
                     netFocusSec = effect.session.actualFocusSec,
-                    interruptedByReboot = effect.interruptedByReboot,
-                    routineSubtext = subtext
+                    interruptedByReboot = effect.interruptedByReboot
                 )
                 gateways.zenTileGateway.syncSessionState(
                     zenIntegrationEnabled = gateways.prefs?.zenIntegrationEnabled ?: false,
@@ -132,23 +133,17 @@ internal object FocusSessionMathHelper {
                     status = FocusSessionStatus.PAUSED,
                     phase = phase
                 )
+                if (effect.emitRoutine) gateways.emitRoutine(domainProfile, RoutineFocusEvent.FOCUS_PAUSE)
             }
             is TransitionEffect.Awaiting -> {
                 gateways.alarmGateway.cancelPhaseEnd()
                 val domainProfile = effect.profile.toDomain()
                 val completedPhase = FocusPhase.valueOf(effect.session.currentPhase)
-                val subtext = routineSubtextFor(
-                    gateways.prefs,
-                    domainProfile,
-                    FocusSessionStatus.AWAITING_NEXT_PHASE,
-                    completedPhase
-                )
                 gateways.notificationGateway.showAwaitingNextPhaseNotification(
                     sessionId = effect.session.id,
                     profileName = gateways.profileNameProvider.resolve(domainProfile),
                     completedPhase = completedPhase,
-                    nextPhase = effect.nextPhase,
-                    routineSubtext = subtext
+                    nextPhase = effect.nextPhase
                 )
                 gateways.zenTileGateway.syncSessionState(
                     zenIntegrationEnabled = gateways.prefs?.zenIntegrationEnabled ?: false,
@@ -156,6 +151,11 @@ internal object FocusSessionMathHelper {
                     status = FocusSessionStatus.AWAITING_NEXT_PHASE,
                     phase = completedPhase
                 )
+                if (effect.showAlert && completedPhase == FocusPhase.FOCUS) {
+                    val event = if (effect.nextPhase == null) RoutineFocusEvent.FOCUS_PAUSE
+                    else RoutineFocusEvent.FOCUS_BREAK
+                    gateways.emitRoutine(domainProfile, event)
+                }
             }
             null -> Unit
         }
@@ -172,7 +172,6 @@ internal object FocusSessionMathHelper {
         val domainProfile = running.profile.toDomain()
         val profileName = gateways.profileNameProvider.resolve(domainProfile)
         val phase = FocusPhase.valueOf(running.session.currentPhase)
-        val subtext = routineSubtextFor(gateways.prefs, domainProfile, FocusSessionStatus.RUNNING, phase)
 
         if (plannedMs != null) {
             val remainingMs = (plannedMs - (nowElapsed - openSegment.startedAtElapsedMs)).coerceAtLeast(1000L)
@@ -186,8 +185,7 @@ internal object FocusSessionMathHelper {
                 profileName = profileName,
                 phase = phase,
                 isCountdown = true,
-                chronometerBaseWallMs = nowWall + remainingMs,
-                routineSubtext = subtext
+                chronometerBaseWallMs = nowWall + remainingMs
             )
         } else {
             gateways.alarmGateway.cancelPhaseEnd()
@@ -197,8 +195,7 @@ internal object FocusSessionMathHelper {
                 profileName = profileName,
                 phase = phase,
                 isCountdown = false,
-                chronometerBaseWallMs = nowWall - running.totalFocusMs - runningOpenMs,
-                routineSubtext = subtext
+                chronometerBaseWallMs = nowWall - running.totalFocusMs - runningOpenMs
             )
         }
         gateways.zenTileGateway.syncSessionState(
@@ -207,20 +204,13 @@ internal object FocusSessionMathHelper {
             status = FocusSessionStatus.RUNNING,
             phase = phase
         )
+        running.routineEvent?.let { gateways.emitRoutine(domainProfile, it) }
     }
 
-    private fun routineSubtextFor(
-        prefs: UserPreferences?,
-        profile: net.pekmen.one.core.model.FocusProfile,
-        status: FocusSessionStatus,
-        phase: FocusPhase
-    ): String? {
-        return SamsungRoutineBridgeHelper.appendKeywordSubtext(
-            baseSubtext = null,
-            routineKeywordEnabled = prefs?.routineKeywordEnabled ?: false,
-            slug = profile.builtInSlug,
-            status = status,
-            phase = phase
-        )
+}
+
+private fun PlatformGateways.emitRoutine(profile: net.pekmen.one.core.model.FocusProfile, event: RoutineFocusEvent) {
+    if (prefs?.routineKeywordEnabled == true) {
+        notificationGateway.showRoutineEvent(SamsungRoutineBridgeHelper.keyword(profile, event))
     }
 }

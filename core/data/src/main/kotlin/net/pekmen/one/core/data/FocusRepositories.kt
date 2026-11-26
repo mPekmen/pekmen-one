@@ -35,7 +35,8 @@ data class SaveProfileRequest(
     val workMinutes: Int,
     val shortBreakMinutes: Int,
     val longBreakMinutes: Int,
-    val cyclesBeforeLongBreak: Int
+    val cyclesBeforeLongBreak: Int,
+    val dndEnabled: Boolean? = null
 )
 
 interface FocusProfileRepository {
