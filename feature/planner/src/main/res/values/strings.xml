@@ -75,4 +75,10 @@
     <string name="planner_history_all_dates">All dates</string>
     <string name="planner_history_7_days">Last 7 days</string>
     <string name="planner_history_30_days">Last 30 days</string>
+    <string name="planner_calendar_focus_unavailable">Finish the current focus session or choose an event with a duration.</string>
+    <string name="planner_calendar_start_focus">Start focus from event</string>
+    <string name="planner_calendar_show_past">Show past events</string>
+    <string name="planner_calendar_hide_past">Hide past events</string>
+    <string name="planner_calendar_choose_duration">Choose a focus duration</string>
+    <string name="planner_calendar_minutes">%1$d min</string>
 </resources>

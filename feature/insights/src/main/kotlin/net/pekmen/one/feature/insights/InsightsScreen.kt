@@ -494,6 +494,9 @@ private fun SessionHistoryCard(
             )
 
             LinkedLearningMetadataLine(session = session, subject = subject, book = book)
+            session.calendarOccurrence?.let {
+                Text(it.title, style = MaterialTheme.typography.labelLarge)
+            }
 
             session.reflectionNote?.let { note ->
                 Text(

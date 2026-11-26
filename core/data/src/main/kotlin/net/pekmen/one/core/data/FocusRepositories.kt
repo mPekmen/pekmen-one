@@ -6,6 +6,7 @@ import net.pekmen.one.core.model.DailyFocusSummary
 import net.pekmen.one.core.model.FocusProfile
 import net.pekmen.one.core.model.FocusSession
 import net.pekmen.one.core.model.FocusSessionMode
+import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.model.SessionLearningLink
 import net.pekmen.one.core.model.WeeklyFocusSummary
 import java.time.LocalDate
@@ -41,6 +42,9 @@ data class SaveProfileRequest(
 
 interface FocusProfileRepository {
     val profiles: Flow<List<FocusProfile>>
+    val archivedProfiles: Flow<List<FocusProfile>> get() = kotlinx.coroutines.flow.flowOf(emptyList())
+    suspend fun setArchived(profileId: String, archived: Boolean): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
     suspend fun ensureSeeded()
     suspend fun saveProfile(request: SaveProfileRequest): Result<FocusProfile>
 }
@@ -58,6 +62,7 @@ interface FocusSessionRepository {
     suspend fun pauseActiveSession()
     suspend fun resumeActiveSession()
     suspend fun startAwaitingNextPhase()
+    suspend fun controlExpectedSession(sessionId: String, expectedStatus: FocusSessionStatus) = Unit
     suspend fun skipBreakAndStartFocus()
     suspend fun freezeActiveSessionForWrapUp(): ActiveSessionSnapshot?
 

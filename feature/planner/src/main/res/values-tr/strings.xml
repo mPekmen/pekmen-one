@@ -75,4 +75,10 @@
     <string name="planner_history_all_dates">Tüm tarihler</string>
     <string name="planner_history_7_days">Son 7 gün</string>
     <string name="planner_history_30_days">Son 30 gün</string>
+    <string name="planner_calendar_focus_unavailable">Mevcut odak oturumunu bitir veya süresi olan bir etkinlik seç.</string>
+    <string name="planner_calendar_start_focus">Etkinlikten odak başlat</string>
+    <string name="planner_calendar_show_past">Geçmiş etkinlikleri göster</string>
+    <string name="planner_calendar_hide_past">Geçmiş etkinlikleri gizle</string>
+    <string name="planner_calendar_choose_duration">Odak süresi seç</string>
+    <string name="planner_calendar_minutes">%1$d dk</string>
 </resources>

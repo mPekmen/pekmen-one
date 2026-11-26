@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -132,6 +133,7 @@ class PlannerScreenTest {
         val zone = ZoneId.of("Europe/Istanbul")
         val nowMs = LocalDateTime.of(2026, 11, 19, 12, 0).atZone(zone).toInstant().toEpochMilli()
         var savedRequest: SavePlannerTaskRequest? = null
+        var selectedEvent: ExternalCalendarItem? = null
         var editorOpen by mutableStateOf(false)
 
         composeRule.setContent {
@@ -168,12 +170,15 @@ class PlannerScreenTest {
                     onFocusOnTask = { _, _ -> },
                     onExportToCalendar = {},
                     onRequestCalendarPermission = {},
-                    onDismissCalendarBanner = {}
+                    onDismissCalendarBanner = {},
+                    onFocusCalendar = { selectedEvent = it }
                 )
             }
         }
 
         composeRule.onNodeWithText("Takım Toplantısı").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Etkinlikten odak başlat").performClick()
+        assertEquals(10L, selectedEvent?.eventId)
         composeRule.onNodeWithText("Görev ekle").performClick()
 
         composeRule.onNodeWithText("Görev başlığı").performTextInput("Almanca kelime tekrarı")
@@ -187,5 +192,19 @@ class PlannerScreenTest {
         assertNotNull(savedRequest)
         assertEquals("Almanca kelime tekrarı", savedRequest?.title)
         assertEquals(TaskRecurrenceRule.DAILY, savedRequest?.recurrenceRule)
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun allDayFocusRequiresAnExplicitDuration() {
+        var selected: Int? = null
+        composeRule.setContent {
+            PekmenOneTheme {
+                CalendarFocusDurationDialog(dismiss = {}, select = { selected = it })
+            }
+        }
+        assertEquals(null, selected)
+        composeRule.onNodeWithText("25 min").performClick()
+        assertEquals(25, selected)
     }
 }

@@ -69,7 +69,10 @@ object CsvExporter {
                     session.wasManuallyAdjusted.toString(),
                     session.interruptedByReboot.toString(),
                     session.focusRating?.toString(),
-                    session.reflectionNote
+                    session.reflectionNote,
+                    session.calendarEventId?.toString(),
+                    session.calendarBeginWallMs?.toString(),
+                    session.calendarTitle
                 )
             )
         }
@@ -197,7 +200,10 @@ object CsvExporter {
         "was_manually_adjusted",
         "interrupted_by_reboot",
         "focus_rating",
-        "reflection_note"
+        "reflection_note",
+        "calendar_event_id",
+        "calendar_begin_wall_ms",
+        "calendar_title"
     )
 
     private val LEARNING_HEADERS = listOf(

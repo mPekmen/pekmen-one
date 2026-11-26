@@ -9,11 +9,14 @@ import kotlinx.coroutines.test.runTest
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
 import net.pekmen.one.core.model.BuiltInProfiles
+import net.pekmen.one.core.model.CalendarFocusRequest
+import net.pekmen.one.core.model.CalendarOccurrence
 import net.pekmen.one.core.model.FocusPhase
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.model.FocusTimeMath
 import net.pekmen.one.core.model.TimeProvider
+import net.pekmen.one.core.model.SessionLearningLink
 import net.pekmen.one.core.platform.FocusAlarmGateway
 import net.pekmen.one.core.platform.FocusNotificationGateway
 import net.pekmen.one.core.platform.ProfileNameProvider
@@ -79,7 +82,9 @@ class FocusEngineRepositoryTest {
             val rawStore = PreferenceDataStoreFactory.create(scope = scope.backgroundScope) { file }
             dataStore = UserPreferencesDataStore(rawStore)
         }
-        val profiles = FocusProfileRepositoryImpl(database.focusProfileDao(), fakeTime)
+        val profiles = FocusProfileRepositoryImpl(
+            database.focusProfileDao(), fakeTime, preferencesDataStore = dataStore, database = database
+        )
         val sessions = FocusSessionRepositoryImpl(
             database = database,
             profileRepository = profiles,
@@ -91,6 +96,34 @@ class FocusEngineRepositoryTest {
         )
         val history = FocusHistoryRepositoryImpl(database, profiles, dataStore, fakeTime)
         return Triple(profiles, sessions, history)
+    }
+
+    @Test
+    fun archiveBlocksActiveProfileAndRetainsCompletedCalendarSession() = runTest {
+        val (profiles, sessions, history) = buildRepos(this)
+        val profile = profiles.saveProfile(
+            SaveProfileRequest(null, "Reading", 0xFF8B7CF6, FocusSessionMode.CUSTOM, 25, 5, 15, 4)
+        ).getOrThrow()
+        dataStore.setSelectedProfileId(profile.id)
+        val occurrence = CalendarOccurrence(42L, fakeTime.wallTimeMs(), "Weekly reading")
+        val link = SessionLearningLink(calendarFocus = CalendarFocusRequest(occurrence, 670L))
+        val session = sessions.startSession(profile.id, FocusSessionMode.CUSTOM, link = link).getOrThrow()
+        assertEquals(670L, session.plannedFocusSec)
+        assertTrue(profiles.setArchived(profile.id, true).isFailure)
+        sessions.controlExpectedSession("stale-widget-id", FocusSessionStatus.RUNNING)
+        assertEquals(FocusSessionStatus.RUNNING, sessions.activeSession.first()?.session?.status)
+        fakeTime.advanceBy(180_000L)
+        assertEquals(180L, sessions.completeActiveSession()?.actualFocusSec)
+        profiles.setArchived(profile.id, true).getOrThrow()
+        assertTrue(profiles.profiles.first().none { it.id == profile.id })
+        assertEquals(profile.id, profiles.archivedProfiles.first().single().id)
+        assertEquals(BuiltInProfiles.STUDY_ID, dataStore.preferences.first().selectedProfileId)
+        assertTrue(sessions.startSession(profile.id, FocusSessionMode.CUSTOM, link = link).isFailure)
+        val historical = history.observeRecentCompletedSessions().first().single()
+        assertEquals(occurrence, historical.session.calendarOccurrence)
+        assertEquals(profile.id, historical.profile.id)
+        profiles.setArchived(profile.id, false).getOrThrow()
+        assertTrue(profiles.profiles.first().any { it.id == profile.id })
     }
 
     @Test

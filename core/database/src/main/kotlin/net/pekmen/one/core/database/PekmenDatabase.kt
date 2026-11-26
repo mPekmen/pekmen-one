@@ -43,7 +43,7 @@ import net.pekmen.one.core.model.AccountId
         SocialCircleMembershipEntity::class,
         SocialMemberSummaryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class PekmenDatabase : RoomDatabase() {
@@ -73,7 +73,9 @@ abstract class PekmenDatabase : RoomDatabase() {
                 name
             )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3)
+                .addMigrations(
+                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
+                )
                 .build()
         }
 
@@ -83,7 +85,9 @@ abstract class PekmenDatabase : RoomDatabase() {
                 PekmenDatabase::class.java
             )
                 .allowMainThreadQueries()
-                .addMigrations(PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3)
+                .addMigrations(
+                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
+                )
                 .build()
         }
 
@@ -95,7 +99,9 @@ abstract class PekmenDatabase : RoomDatabase() {
             )
                 .setJournalMode(JournalMode.TRUNCATE)
                 .allowMainThreadQueries()
-                .addMigrations(PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3)
+                .addMigrations(
+                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
+                )
                 .build()
         }
     }

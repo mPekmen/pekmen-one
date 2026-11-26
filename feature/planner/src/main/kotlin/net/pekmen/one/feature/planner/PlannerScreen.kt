@@ -21,10 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,7 @@ import net.pekmen.one.core.data.planner.SavePlannerTaskRequest
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.designsystem.icon.PekmenIcons
 import net.pekmen.one.core.model.CalendarReadResult
+import net.pekmen.one.core.model.CalendarFocusRequest
 import net.pekmen.one.core.model.ExternalCalendarItem
 import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.PlannerTask
@@ -75,7 +78,10 @@ import java.time.ZoneId
 fun PlannerScreenRoute(
     viewModel: PlannerViewModel,
     onFocusOnTask: (taskId: String, subjectId: String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    startCalendarFocus: (suspend (CalendarFocusRequest) -> Boolean)? = null,
+    calendarEventToChoose: ExternalCalendarItem? = null,
+    onCalendarEventShown: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -83,6 +89,22 @@ fun PlannerScreenRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val exportUnavailableMsg = stringResource(R.string.planner_export_unavailable)
+    val cannotStartFocus = stringResource(R.string.planner_calendar_focus_unavailable)
+    var durationFor by remember { mutableStateOf<ExternalCalendarItem?>(null) }
+    LaunchedEffect(calendarEventToChoose) {
+        if (calendarEventToChoose != null) {
+            durationFor = calendarEventToChoose
+            onCalendarEventShown()
+        }
+    }
+    val startEvent: (ExternalCalendarItem, Int?) -> Unit = { event, minutes ->
+        val request = CalendarFocusRequest.fromEvent(event, minutes)
+        coroutineScope.launch {
+            if (request == null || startCalendarFocus?.invoke(request) != true) {
+                snackbarHostState.showSnackbar(cannotStartFocus)
+            }
+        }
+    }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -127,13 +149,22 @@ fun PlannerScreenRoute(
             },
             onDismissCalendarBanner = viewModel::dismissCalendarBanner,
             onSelectDisplay = viewModel::selectDisplay,
-            onMoveWeek = viewModel::moveWeek
+            onMoveWeek = viewModel::moveWeek,
+            onFocusCalendar = startCalendarFocus?.let {
+                { event -> if (event.allDay) durationFor = event else startEvent(event, null) }
+            }
         )
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
+        )
+    }
+    durationFor?.let { event ->
+        CalendarFocusDurationDialog(
+            dismiss = { durationFor = null },
+            select = { minutes -> durationFor = null; startEvent(event, minutes) }
         )
     }
 }
@@ -155,11 +186,13 @@ fun PlannerScreen(
     onDismissCalendarBanner: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectDisplay: (PlannerDisplay) -> Unit = {},
-    onMoveWeek: (Int) -> Unit = {}
+    onMoveWeek: (Int) -> Unit = {},
+    onFocusCalendar: ((ExternalCalendarItem) -> Unit)? = null
 ) {
     val subjectById = remember(state.subjects) { state.subjects.associateBy { it.id } }
     var historyStatus by rememberSaveable { mutableStateOf<TaskStatus?>(null) }
     var historyDays by rememberSaveable { mutableStateOf(0) }
+    var showPastEvents by rememberSaveable { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -177,7 +210,7 @@ fun PlannerScreen(
             if (state.display == PlannerDisplay.WEEK) {
                 item(key = "week_navigation") { PlannerWeekNavigation(state.week, onMoveWeek) }
                 items(state.week, key = { it.date.toString() }) { day ->
-                    PlannerWeekDayCard(day, onEditTask)
+                    PlannerWeekDayCard(day, onEditTask, state.nowWallMs, state.zoneId, onFocusCalendar)
                 }
                 return@LazyColumn
             }
@@ -207,21 +240,9 @@ fun PlannerScreen(
                     }
                 }
                 is CalendarReadResult.Available -> {
-                    item(key = "calendar_header") {
-                        SectionTitle(text = stringResource(R.string.planner_section_calendar))
-                    }
-                    if (cal.events.isEmpty()) {
-                        item(key = "calendar_empty") {
-                            CalendarEmptyCard()
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = cal.events,
-                            key = { index, event -> "cal_${index}_${event.eventId}_${event.beginWallMs}" }
-                        ) { _, event ->
-                            ExternalCalendarCard(event = event, zoneId = state.zoneId)
-                        }
-                    }
+                    calendarAgenda(
+                        cal.events, state, showPastEvents, { showPastEvents = !showPastEvents }, onFocusCalendar
+                    )
                 }
             }
 
@@ -393,9 +414,10 @@ private fun CalendarEmptyCard() {
 }
 
 @Composable
-private fun ExternalCalendarCard(
+internal fun ExternalCalendarCard(
     event: ExternalCalendarItem,
-    zoneId: ZoneId
+    zoneId: ZoneId,
+    onFocus: ((ExternalCalendarItem) -> Unit)? = null
 ) {
     val dateLabel = PekmenFormatters.formatMediumDate(
         Instant.ofEpochMilli(event.beginWallMs).atZone(zoneId).toLocalDate()
@@ -415,12 +437,11 @@ private fun ExternalCalendarCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(PekmenIcons.Calendar),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+            Box(
+                Modifier.size(width = 4.dp, height = 42.dp)
+                    .background(event.colorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.primary)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -431,16 +452,61 @@ private fun ExternalCalendarCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                event.calendarDisplayName?.let { calName ->
-                    Text(
-                        text = calName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+            }
+            if (onFocus != null) {
+                IconButton(onClick = { onFocus(event) }) {
+                    Icon(painterResource(PekmenIcons.Play), stringResource(R.string.planner_calendar_start_focus))
                 }
             }
         }
     }
+}
+
+private fun LazyListScope.calendarAgenda(
+    events: List<ExternalCalendarItem>,
+    state: PlannerUiState,
+    showPast: Boolean,
+    togglePast: () -> Unit,
+    onFocus: ((ExternalCalendarItem) -> Unit)?
+) {
+    item("calendar_header") { SectionTitle(stringResource(R.string.planner_section_calendar)) }
+    if (events.isEmpty()) item("calendar_empty") { CalendarEmptyCard() }
+    val (past, current) = events.distinctBy { it.eventId to it.beginWallMs }
+        .sortedBy { it.beginWallMs }.partition { it.endWallMs <= state.nowWallMs }
+    items(current, key = { "calendar_${it.eventId}_${it.beginWallMs}" }) { event ->
+        ExternalCalendarCard(event, state.zoneId, onFocus)
+    }
+    if (past.isNotEmpty()) {
+        item("calendar_past") { PastCalendarToggle(showPast, togglePast) }
+        if (showPast) items(past, key = { "calendar_${it.eventId}_${it.beginWallMs}" }) { event ->
+            ExternalCalendarCard(event, state.zoneId, onFocus)
+        }
+    }
+}
+
+@Composable
+internal fun PastCalendarToggle(expanded: Boolean, toggle: () -> Unit) {
+    TextButton(onClick = toggle) {
+        Text(stringResource(if (expanded) R.string.planner_calendar_hide_past else R.string.planner_calendar_show_past))
+    }
+}
+
+@Composable
+internal fun CalendarFocusDurationDialog(dismiss: () -> Unit, select: (Int) -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.planner_calendar_choose_duration)) },
+        text = {
+            Column {
+                listOf(15, 25, 45, 60).forEach { minutes ->
+                    TextButton(onClick = { select(minutes) }) {
+                        Text(stringResource(R.string.planner_calendar_minutes, minutes))
+                    }
+                }
+            }
+        },
+        confirmButton = {}
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

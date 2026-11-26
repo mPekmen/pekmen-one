@@ -7,6 +7,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import net.pekmen.one.core.model.FocusPhase
+import net.pekmen.one.core.model.CalendarOccurrence
 import net.pekmen.one.core.model.FocusSession
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
@@ -86,7 +87,13 @@ data class FocusSessionEntity(
     @ColumnInfo(name = "reflection_note")
     val reflectionNote: String? = null,
     @Embedded
-    val sync: SyncMetadataEntity
+    val sync: SyncMetadataEntity,
+    @ColumnInfo(name = "calendar_event_id")
+    val calendarEventId: Long? = null,
+    @ColumnInfo(name = "calendar_begin_wall_ms")
+    val calendarBeginWallMs: Long? = null,
+    @ColumnInfo(name = "calendar_title")
+    val calendarTitle: String? = null
 ) {
     fun toDomain(): FocusSession = FocusSession(
         id = id,
@@ -115,6 +122,9 @@ data class FocusSessionEntity(
         focusRating = focusRating,
         reflectionNote = reflectionNote,
         syncStatus = SyncStatus.entries.firstOrNull { it.name == sync.syncStatus }
-            ?: SyncStatus.LOCAL_ONLY
+            ?: SyncStatus.LOCAL_ONLY,
+        calendarOccurrence = if (calendarEventId != null && calendarBeginWallMs != null && calendarTitle != null) {
+            CalendarOccurrence(calendarEventId, calendarBeginWallMs, calendarTitle)
+        } else null
     )
 }

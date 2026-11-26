@@ -115,7 +115,8 @@ data class FocusSession(
     val interruptedByReboot: Boolean = false,
     val focusRating: Int? = null,
     val reflectionNote: String? = null,
-    val syncStatus: SyncStatus = SyncStatus.LOCAL_ONLY
+    val syncStatus: SyncStatus = SyncStatus.LOCAL_ONLY,
+    val calendarOccurrence: CalendarOccurrence? = null
 )
 
 data class ActiveSessionSnapshot(

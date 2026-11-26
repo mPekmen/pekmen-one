@@ -162,6 +162,8 @@ fun FocusScreen(
                 RebootRecoveryBanner()
             }
 
+            active?.session?.calendarOccurrence?.let { Text(it.title, style = MaterialTheme.typography.titleMedium) }
+
             state.errorMessageRes?.let { errRes ->
                 Text(
                     text = stringResource(errRes),

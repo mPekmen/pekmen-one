@@ -114,7 +114,10 @@ data class BackupSession(
     val interruptedByReboot: Boolean = false,
     val focusRating: Int? = null,
     val reflectionNote: String? = null,
-    val sync: BackupSyncMetadata
+    val sync: BackupSyncMetadata,
+    val calendarEventId: Long? = null,
+    val calendarBeginWallMs: Long? = null,
+    val calendarTitle: String? = null
 )
 
 @Serializable
@@ -163,7 +166,7 @@ data class PekmenBackupArchive(
 ) {
     companion object {
         const val MIN_SUPPORTED_SCHEMA_VERSION = 1
-        const val CURRENT_SCHEMA_VERSION = 3
-        const val CURRENT_APP_VERSION = "0.2.0"
+        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_APP_VERSION = "2.1.0"
     }
 }

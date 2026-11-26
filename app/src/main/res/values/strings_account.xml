@@ -52,4 +52,17 @@
     <string name="setup_review_goals">%1$d min daily · %2$d min weekly</string>
     <string name="account_focus_preferences">Focus preferences</string>
     <string name="account_save_focus_preferences">Save focus preferences</string>
+    <string name="widget_compact_description">Focus timer and daily goal</string>
+    <string name="widget_wide_description">Focus timer, daily goal and calendar</string>
+    <string name="widget_locked">Sign in to see your focus widget</string>
+    <string name="widget_open">Open Pekmen One</string>
+    <string name="widget_today">Today · %1$s</string>
+    <string name="widget_goal">Goal · %1$d min</string>
+    <string name="widget_start">Start</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_resume">Resume</string>
+    <string name="widget_next_phase">Continue</string>
+    <string name="widget_next_event">Next · %1$s</string>
+    <string name="widget_choose_duration">Choose duration</string>
+    <string name="widget_start_event">Focus</string>
 </resources>

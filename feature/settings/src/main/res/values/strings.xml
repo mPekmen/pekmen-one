@@ -52,4 +52,8 @@
     <string name="settings_profile_dnd_grant">Allow Do Not Disturb access</string>
     <string name="settings_profile_dnd_global">Enable the Focus DND integration in Settings to apply this preference.</string>
     <string name="settings_routine_profile_codes">Copy routine codes for %1$s</string>
+    <string name="settings_archived_profiles">Archived profiles</string>
+    <string name="settings_profile_archive">Archive profile</string>
+    <string name="settings_profile_restore_archive">Restore %1$s</string>
+    <string name="settings_profile_archive_failed">Finish the active session before archiving its profile.</string>
 </resources>

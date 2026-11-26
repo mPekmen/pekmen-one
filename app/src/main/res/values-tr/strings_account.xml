@@ -52,4 +52,17 @@
     <string name="setup_review_goals">Günde %1$d dk · Haftada %2$d dk</string>
     <string name="account_focus_preferences">Odak tercihleri</string>
     <string name="account_save_focus_preferences">Odak tercihlerini kaydet</string>
+    <string name="widget_compact_description">Odak sayacı ve günlük hedef</string>
+    <string name="widget_wide_description">Odak sayacı, günlük hedef ve takvim</string>
+    <string name="widget_locked">Odak widget’ını görmek için giriş yap</string>
+    <string name="widget_open">Pekmen One’ı aç</string>
+    <string name="widget_today">Bugün · %1$s</string>
+    <string name="widget_goal">Hedef · %1$d dk</string>
+    <string name="widget_start">Başlat</string>
+    <string name="widget_pause">Duraklat</string>
+    <string name="widget_resume">Devam et</string>
+    <string name="widget_next_phase">Sürdür</string>
+    <string name="widget_next_event">Sıradaki · %1$s</string>
+    <string name="widget_choose_duration">Süre seç</string>
+    <string name="widget_start_event">Odaklan</string>
 </resources>

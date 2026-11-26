@@ -65,7 +65,8 @@ fun ProfileEditorSheet(
     onDismiss: () -> Unit,
     onSave: (SaveProfileRequest) -> Unit,
     hasPolicyAccess: Boolean = false,
-    zenIntegrationEnabled: Boolean = false
+    zenIntegrationEnabled: Boolean = false,
+    onArchive: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val initialName = resolveInitialProfileName(existingProfile, context)
@@ -129,6 +130,9 @@ fun ProfileEditorSheet(
             )
 
             ProfileDndSetting(dndEnabled, { dndEnabled = it }, hasPolicyAccess, zenIntegrationEnabled)
+            if (onArchive != null) {
+                TextButton(onClick = onArchive) { Text(stringResource(R.string.settings_profile_archive)) }
+            }
             ProfileEditorActions(
                 onDismiss = onDismiss,
                 onConfirm = {

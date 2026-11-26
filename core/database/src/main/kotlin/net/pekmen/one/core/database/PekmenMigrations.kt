@@ -4,6 +4,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 object PekmenMigrations {
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN calendar_event_id INTEGER")
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN calendar_begin_wall_ms INTEGER")
+            db.execSQL("ALTER TABLE focus_sessions ADD COLUMN calendar_title TEXT")
+        }
+    }
+
 
     val MIGRATION_1_2: Migration = object : Migration(1, 2) {
         override fun migrate(db: SupportSQLiteDatabase) {

@@ -265,11 +265,22 @@ internal object BackupValidator {
     private fun validateSessions(sessions: List<BackupSession>): BackupValidationResult.Invalid? {
         for (session in sessions) {
             validateSyncMetadata("session", session.id, session.sync)?.let { return it }
-            if (!hasValidSessionEnums(session) || !hasValidSessionBounds(session)) {
+            if (!hasValidSessionEnums(session) || !hasValidSessionBounds(session) || !hasValidCalendarLink(session)) {
                 return boundsError("Invalid bounds, date, or enum in session ${session.id}")
             }
         }
         return null
+    }
+
+    private fun hasValidCalendarLink(session: BackupSession): Boolean {
+        val fields = listOf(session.calendarEventId, session.calendarBeginWallMs, session.calendarTitle)
+        if (fields.all { it == null }) return true
+        val title = session.calendarTitle
+        val validOccurrence = (session.calendarEventId ?: -1) >= 0 && (session.calendarBeginWallMs ?: -1) >= 0
+        val validTitle = !title.isNullOrBlank() && title.length <= 200
+        val maxSeconds = net.pekmen.one.core.model.CalendarFocusRequest.MAX_SECONDS
+        val validDuration = (session.plannedFocusSec ?: 0L) in 1L..maxSeconds
+        return validOccurrence && validTitle && validDuration
     }
 
     private fun hasValidSessionEnums(session: BackupSession): Boolean {

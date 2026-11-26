@@ -31,6 +31,9 @@ import net.pekmen.one.core.data.planner.PlannerTriggerAdapter
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
 import net.pekmen.one.core.model.FocusPhase
+import net.pekmen.one.core.model.CalendarFocusRequest
+import net.pekmen.one.core.model.FocusSessionMode
+import net.pekmen.one.core.model.SessionLearningLink
 import net.pekmen.one.core.model.FocusProfile
 import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.platform.AndroidProfileNameProvider
@@ -126,11 +129,13 @@ class AppContainer internal constructor(context: Context, private val storage: P
                     phase = phase
                 )
                 FocusQuickSettingsTileService.requestTileUpdate(appContext)
+                (appContext as? PekmenApplication)?.requestFocusWidgetsUpdate()
             }
 
             override fun deactivate() = personalEffect {
                 zenRuleManager.deactivateOwnedRule()
                 FocusQuickSettingsTileService.requestTileUpdate(appContext)
+                (appContext as? PekmenApplication)?.requestFocusWidgetsUpdate()
             }
         }
     }
@@ -145,7 +150,8 @@ class AppContainer internal constructor(context: Context, private val storage: P
             timeProvider = timeProvider,
             accountSessionDao = database.accountSessionDao(),
             preferencesDataStore = userPreferencesDataStore,
-            syncOutboxDao = database.syncOutboxDao()
+            syncOutboxDao = database.syncOutboxDao(),
+            database = database
         )
     }
 
@@ -169,6 +175,19 @@ class AppContainer internal constructor(context: Context, private val storage: P
             preferencesDataStore = userPreferencesDataStore,
             timeProvider = timeProvider
         )
+    }
+
+    internal suspend fun startCalendarFocus(request: CalendarFocusRequest): Boolean {
+        val profile = preferredActiveFocusProfile() ?: return false
+        return sessionRepository.startSession(
+            profile.id, FocusSessionMode.CUSTOM, link = SessionLearningLink(calendarFocus = request)
+        ).isSuccess
+    }
+
+    internal suspend fun preferredActiveFocusProfile(): FocusProfile? {
+        val selectedId = userPreferencesDataStore.preferences.first().selectedProfileId
+        val activeProfiles = profileRepository.profiles.first()
+        return activeProfiles.firstOrNull { it.id == selectedId } ?: activeProfiles.firstOrNull()
     }
 
     private val learningData: LearningRepositoryImpl by lazy {

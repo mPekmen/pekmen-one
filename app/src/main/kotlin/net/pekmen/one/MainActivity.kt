@@ -33,17 +33,23 @@ import net.pekmen.one.core.designsystem.theme.PekmenOneTheme
 import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
+import net.pekmen.one.core.model.ExternalCalendarItem
 import net.pekmen.one.core.model.UserPreferences
 import net.pekmen.one.core.platform.planner.TaskReminderReceiver
 import net.pekmen.one.core.platform.samsung.AppShortcutsPublisher
 import net.pekmen.one.core.platform.samsung.FocusShortcutCommand
 import net.pekmen.one.navigation.PekmenAppShell
+import net.pekmen.one.widget.WIDGET_BEGIN_EXTRA
+import net.pekmen.one.widget.WIDGET_EVENT_EXTRA
+import net.pekmen.one.widget.WIDGET_OWNER_EXTRA
+import net.pekmen.one.widget.widgetCalendarEvents
 import java.net.URI
 
 class MainActivity : ComponentActivity() {
     private val accounts get() = (application as PekmenApplication).accounts
     private var linkError by mutableStateOf<IdentityError?>(null)
     private var pendingTask by mutableStateOf<Pair<ActiveAccount, String>?>(null)
+    private var pendingCalendar by mutableStateOf<Pair<ActiveAccount, ExternalCalendarItem>?>(null)
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +91,15 @@ class MainActivity : ComponentActivity() {
                                 backupPortabilityService = local.backupPortabilityService,
                                 accountContent = { back -> AccountProfileScreen(accounts, current, back) },
                                 taskToOpen = pendingTask?.takeIf { it.first === current.account }?.second,
-                                onTaskOpened = { pendingTask = null }
+                                onTaskOpened = { pendingTask = null },
+                                calendarEventToChoose = pendingCalendar
+                                    ?.takeIf { it.first === current.account }?.second,
+                                onCalendarEventShown = { pendingCalendar = null },
+                                onCalendarFocus = { request ->
+                                    accounts.withReadyAccount {
+                                        it === current.account && local.startCalendarFocus(request)
+                                    } == true
+                                }
                             )
                         }
                     }
@@ -102,6 +116,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        (application as PekmenApplication).requestFocusWidgetsUpdate()
         lifecycleScope.launch {
             accounts.restore()
             accounts.refreshIfNeeded()
@@ -132,6 +147,7 @@ class MainActivity : ComponentActivity() {
                         linkError = IdentityError.LINK
                     }
                 }
+                intent.hasExtra(WIDGET_EVENT_EXTRA) -> acceptWidgetCalendarIntent(intent)
                 intent.hasExtra(TaskReminderReceiver.EXTRA_TASK_ID) -> {
                     val taskId = intent.getStringExtra(TaskReminderReceiver.EXTRA_TASK_ID) ?: return@launch
                     val owner = intent.getStringExtra(TaskReminderReceiver.EXTRA_OWNER_ID)
@@ -148,6 +164,20 @@ class MainActivity : ComponentActivity() {
                     accounts.withReadyAccount { executeShortcut(it.container, command) }
                 }
             }
+        }
+    }
+
+    private suspend fun acceptWidgetCalendarIntent(intent: Intent) {
+        val ownerId = intent.getStringExtra(WIDGET_OWNER_EXTRA)
+        val eventId = intent.getLongExtra(WIDGET_EVENT_EXTRA, -1L)
+        val beginMs = intent.getLongExtra(WIDGET_BEGIN_EXTRA, -1L)
+        accounts.withReadyAccount { account ->
+            if (account.id.value != ownerId || eventId < 0 || beginMs < 0) return@withReadyAccount
+            val local = account.container
+            val now = local.diagnosticsRepository.currentWallTimeMs()
+            local.widgetCalendarEvents(now)
+                .firstOrNull { it.eventId == eventId && it.beginWallMs == beginMs && it.allDay }
+                ?.let { pendingCalendar = account to it }
         }
     }
 

@@ -417,6 +417,9 @@ private fun FocusSessionEntity.toBackup(
     interruptedByReboot = interruptedByReboot,
     focusRating = focusRating,
     reflectionNote = reflectionNote,
+    calendarEventId = calendarEventId,
+    calendarBeginWallMs = calendarBeginWallMs,
+    calendarTitle = calendarTitle,
     sync = sync.toBackup()
 )
 
@@ -446,6 +449,9 @@ private fun BackupSession.toEntity(): FocusSessionEntity = FocusSessionEntity(
     interruptedByReboot = interruptedByReboot,
     focusRating = focusRating,
     reflectionNote = reflectionNote,
+    calendarEventId = calendarEventId,
+    calendarBeginWallMs = calendarBeginWallMs,
+    calendarTitle = calendarTitle,
     sync = sync.toEntity()
 )
 

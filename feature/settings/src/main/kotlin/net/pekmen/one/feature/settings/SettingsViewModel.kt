@@ -40,7 +40,9 @@ data class SettingsUiState(
     val isCreatingProfile: Boolean = false,
     val profileErrorRes: Int? = null,
     val portability: PortabilityUiState = PortabilityUiState(),
-    val cloud: AccountSyncUiState = AccountSyncUiState()
+    val cloud: AccountSyncUiState = AccountSyncUiState(),
+    val archivedProfiles: List<FocusProfile> = emptyList(),
+    val archiveError: Boolean = false
 )
 
 class SettingsViewModel(
@@ -55,6 +57,7 @@ class SettingsViewModel(
     private val editingProfile = MutableStateFlow<FocusProfile?>(null)
     private val isCreatingProfile = MutableStateFlow(false)
     private val profileErrorRes = MutableStateFlow<Int?>(null)
+    private val archiveError = MutableStateFlow(false)
     private val portabilityFlow = MutableStateFlow(PortabilityUiState())
     private val cloudCoordinator = AccountSyncCoordinator(cloudAccountRepository, viewModelScope)
 
@@ -73,13 +76,17 @@ class SettingsViewModel(
         portability to cloud
     }
 
+    private val profileLists = combine(
+        profileRepository.profiles, profileRepository.archivedProfiles, archiveError
+    ) { active, archived, failed -> Triple(active, archived, failed) }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.preferences,
-        profileRepository.profiles,
+        profileLists,
         diagnosticsFlow,
         editorState,
         sectionExtras
-    ) { prefs, profiles, diag, (editing, creating, err), (portability, cloud) ->
+    ) { prefs, (profiles, archived, archiveFailed), diag, (editing, creating, err), (portability, cloud) ->
         SettingsUiState(
             preferences = prefs,
             profiles = profiles,
@@ -88,7 +95,9 @@ class SettingsViewModel(
             isCreatingProfile = creating,
             profileErrorRes = err,
             portability = portability,
-            cloud = cloud
+            cloud = cloud,
+            archivedProfiles = archived,
+            archiveError = archiveFailed
         )
     }.stateIn(
         scope = viewModelScope,
@@ -154,6 +163,14 @@ class SettingsViewModel(
             } else {
                 profileErrorRes.value = R.string.settings_profile_error_name
             }
+        }
+    }
+
+    fun changeProfileArchive(profile: FocusProfile, archived: Boolean) {
+        viewModelScope.launch {
+            val succeeded = profileRepository.setArchived(profile.id, archived).isSuccess
+            archiveError.value = !succeeded
+            if (succeeded || archived) dismissProfileEditor()
         }
     }
 

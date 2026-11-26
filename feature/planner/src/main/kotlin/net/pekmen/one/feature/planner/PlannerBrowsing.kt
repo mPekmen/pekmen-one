@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -96,7 +97,14 @@ internal fun PlannerWeekNavigation(days: List<PlannerWeekDay>, move: (Int) -> Un
 }
 
 @Composable
-internal fun PlannerWeekDayCard(day: PlannerWeekDay, onEdit: (PlannerTask) -> Unit) {
+internal fun PlannerWeekDayCard(
+    day: PlannerWeekDay,
+    onEdit: (PlannerTask) -> Unit,
+    nowWallMs: Long,
+    zoneId: ZoneId,
+    onFocus: ((ExternalCalendarItem) -> Unit)?
+) {
+    var showPast by rememberSaveable { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -110,7 +118,12 @@ internal fun PlannerWeekDayCard(day: PlannerWeekDay, onEdit: (PlannerTask) -> Un
                 Text(stringResource(R.string.planner_week_day_empty))
             }
             day.tasks.forEach { PlannerHistoryRow(it, onEdit) }
-            day.events.forEach { Text(it.title, style = MaterialTheme.typography.bodyLarge) }
+            val (past, current) = day.events.sortedBy { it.beginWallMs }.partition { it.endWallMs <= nowWallMs }
+            current.forEach { ExternalCalendarCard(it, zoneId, onFocus) }
+            if (past.isNotEmpty()) {
+                PastCalendarToggle(showPast) { showPast = !showPast }
+                if (showPast) past.forEach { ExternalCalendarCard(it, zoneId, onFocus) }
+            }
         }
     }
 }

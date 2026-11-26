@@ -3,13 +3,23 @@ package net.pekmen.one
 import android.app.Activity
 import android.app.Application
 import android.util.Log
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.pekmen.one.account.PekmenAccounts
+import net.pekmen.one.account.AccountAccess
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
 import net.pekmen.one.core.cloud.sync.SyncTriggerProvider
 import net.pekmen.one.core.platform.FocusTriggerHandler
@@ -19,6 +29,8 @@ import net.pekmen.one.core.platform.planner.TaskReminderTriggerProvider
 import net.pekmen.one.core.platform.samsung.FocusTileBridgeProvider
 import net.pekmen.one.core.platform.samsung.FocusTileStateBridge
 import net.pekmen.one.core.platform.samsung.FocusTileStatus
+import net.pekmen.one.widget.CompactFocusWidget
+import net.pekmen.one.widget.WideFocusWidget
 
 class PekmenApplication :
     Application(),
@@ -32,6 +44,8 @@ class PekmenApplication :
         private set
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val widgetRevision = MutableStateFlow(0L)
+    private val widgetUpdates = Channel<Unit>(Channel.CONFLATED)
 
     override fun onCreate() {
         super.onCreate()
@@ -59,6 +73,34 @@ class PekmenApplication :
         accounts = PekmenAccounts(this, applicationScope, config)
         container.appShortcutsPublisher.publishDynamicShortcuts()
         applicationScope.launch { accounts.restore() }
+        observeWidgetPreferences()
+        applicationScope.launch {
+            for (ignored in widgetUpdates) {
+                val manager = GlanceAppWidgetManager(this@PekmenApplication)
+                if (manager.getGlanceIds(CompactFocusWidget::class.java).isNotEmpty()) {
+                    CompactFocusWidget().updateAll(this@PekmenApplication)
+                }
+                if (manager.getGlanceIds(WideFocusWidget::class.java).isNotEmpty()) {
+                    WideFocusWidget().updateAll(this@PekmenApplication)
+                }
+            }
+        }
+    }
+
+    internal fun requestFocusWidgetsUpdate() {
+        widgetRevision.update { it + 1L }
+        widgetUpdates.trySend(Unit)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeWidgetPreferences() {
+        applicationScope.launch {
+            accounts.access.flatMapLatest { access ->
+                val ready = (access as? AccountAccess.Personal)?.takeIf { it.setup.completed }
+                    ?: return@flatMapLatest flowOf(null)
+                ready.account.container.userPreferencesRepository.preferences.map { ready.account to it }
+            }.collect { requestFocusWidgetsUpdate() }
+        }
     }
 
     override fun focusTriggerHandler(): FocusTriggerHandler = object : FocusTriggerHandler {

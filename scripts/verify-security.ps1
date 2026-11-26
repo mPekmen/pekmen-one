@@ -102,6 +102,12 @@ try {
         )
         $tileServiceHasBindPerm = $false
         $matchedTileService = $null
+        $requiredWidgetPermissions = @{
+            "service:androidx.glance.appwidget.GlanceRemoteViewsService" = "android.permission.BIND_REMOTEVIEWS"
+            "service:androidx.work.impl.background.systemjob.SystemJobService" = "android.permission.BIND_JOB_SERVICE"
+            "receiver:androidx.work.impl.diagnostics.DiagnosticsReceiver" = "android.permission.DUMP"
+        }
+        $verifiedWidgetComponents = @()
         foreach ($tag in @("activity", "activity-alias", "service", "receiver", "provider")) {
             $nodes = $xml.SelectNodes("/manifest/application/$tag")
             foreach ($node in $nodes) {
@@ -109,7 +115,14 @@ try {
                 $name = $node.GetAttribute("name", $androidNs)
                 $perm = $node.GetAttribute("permission", $androidNs)
                 if ($exp -eq "true") {
-                    $exportedComponents += "${tag}:${name}"
+                    $component = "${tag}:${name}"
+                    $exportedComponents += $component
+                    if ($requiredWidgetPermissions.ContainsKey($component)) {
+                        if ($perm -ne $requiredWidgetPermissions[$component]) {
+                            Write-Error "SECURITY VIOLATION: $name must enforce $($requiredWidgetPermissions[$component])."
+                        }
+                        $verifiedWidgetComponents += $component
+                    }
                     if ($tag -eq "service" -and ($tileServiceNames -contains $name)) {
                         $matchedTileService = "service:${name}"
                         $tileServiceHasBindPerm = ($perm -eq "android.permission.BIND_QUICK_SETTINGS_TILE")
@@ -122,6 +135,7 @@ try {
             "receiver:net.pekmen.one.core.platform.BootCompletedReceiver",
             "receiver:androidx.profileinstaller.ProfileInstallReceiver"
         )
+        $allowedExported += $verifiedWidgetComponents
         if ($null -ne $matchedTileService) {
             if (-not $tileServiceHasBindPerm) {
                 Write-Error "SECURITY VIOLATION: $matchedTileService must enforce BIND_QUICK_SETTINGS_TILE permission!"

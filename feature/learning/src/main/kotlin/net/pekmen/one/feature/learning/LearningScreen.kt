@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -527,7 +528,7 @@ private fun BookItemRow(
 @Composable
 private fun SubjectGoalDetails(progress: SubjectWeeklyProgress) {
     val subject = progress.subject
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     if (subject.dailyGoalMinutes > 0) {
         Text(
             stringResource(

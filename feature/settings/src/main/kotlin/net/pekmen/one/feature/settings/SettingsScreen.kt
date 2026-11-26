@@ -95,6 +95,7 @@ fun SettingsRoute(
         onCreateProfile = viewModel::openCreateProfile,
         onDismissProfileEditor = viewModel::dismissProfileEditor,
         onSaveProfile = viewModel::saveProfile,
+        onChangeProfileArchive = viewModel::changeProfileArchive,
         onExportBackupJson = { viewModel.exportBackupJson(it, resolver) },
         onRestoreBackupJson = { viewModel.restoreBackupJson(it, resolver) },
         onExportCsv = { target, uri -> viewModel.exportCsv(target, uri, resolver) },
@@ -122,7 +123,8 @@ fun SettingsScreen(
     onRestoreBackupJson: (Uri) -> Unit = {},
     onExportCsv: (PortabilityCsvTarget, Uri) -> Unit = { _, _ -> },
     onCloudAction: (CloudAccountAction) -> Unit = {},
-    onManageAccount: (() -> Unit)? = null
+    onManageAccount: (() -> Unit)? = null,
+    onChangeProfileArchive: (FocusProfile, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
 
@@ -174,6 +176,7 @@ fun SettingsScreen(
                     onEditProfile = onEditProfile,
                     onCreateProfile = onCreateProfile
                 )
+                ProfileArchiveRows(state.archivedProfiles, state.archiveError, onChangeProfileArchive)
             }
 
             item {
@@ -227,8 +230,28 @@ fun SettingsScreen(
             onDismiss = onDismissProfileEditor,
             onSave = onSaveProfile,
             hasPolicyAccess = state.diagnostics.hasNotificationPolicyAccess,
-            zenIntegrationEnabled = state.preferences.zenIntegrationEnabled
+            zenIntegrationEnabled = state.preferences.zenIntegrationEnabled,
+            onArchive = state.editingProfile
+                ?.takeIf { it.builtInSlug == net.pekmen.one.core.model.BuiltInProfileSlug.CUSTOM }
+                ?.let { profile -> { onChangeProfileArchive(profile, true) } }
         )
+    }
+}
+
+@Composable
+private fun ProfileArchiveRows(
+    archived: List<FocusProfile>,
+    failed: Boolean,
+    onChange: (FocusProfile, Boolean) -> Unit
+) {
+    if (failed) Text(stringResource(R.string.settings_profile_archive_failed), color = MaterialTheme.colorScheme.error)
+    if (archived.isNotEmpty()) {
+        Text(stringResource(R.string.settings_archived_profiles), style = MaterialTheme.typography.titleMedium)
+        archived.forEach { profile ->
+            TextButton(onClick = { onChange(profile, false) }) {
+                Text(stringResource(R.string.settings_profile_restore_archive, profile.localizedName()))
+            }
+        }
     }
 }
 

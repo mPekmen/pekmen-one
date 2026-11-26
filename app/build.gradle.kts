@@ -40,8 +40,8 @@ android {
         applicationId = "net.pekmen.one"
         minSdk = 29
         targetSdk = 35
-        versionName = "0.2.0-v2-dev"
-        versionCode = 2
+        versionName = "2.1.0"
+        versionCode = 3
 
         buildConfigField("boolean", "CLOUD_ENABLED", cloudEnabled.toString())
         buildConfigField("String", "SUPABASE_URL", buildConfigString(supabaseUrl))
@@ -126,6 +126,7 @@ licensee {
 }
 
 dependencies {
+    implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation(project(":core:model"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:database"))

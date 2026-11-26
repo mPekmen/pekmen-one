@@ -50,4 +50,8 @@
     <string name="settings_profile_dnd_grant">Rahatsız Etmeyin erişimi ver</string>
     <string name="settings_profile_dnd_global">Bu tercihi uygulamak için Ayarlar’dan Odak DND entegrasyonunu aç.</string>
     <string name="settings_routine_profile_codes">%1$s için rutin kodlarını kopyala</string>
+    <string name="settings_archived_profiles">Arşivlenen profiller</string>
+    <string name="settings_profile_archive">Profili arşivle</string>
+    <string name="settings_profile_restore_archive">%1$s profilini geri getir</string>
+    <string name="settings_profile_archive_failed">Profili arşivlemeden önce etkin oturumu bitir.</string>
 </resources>

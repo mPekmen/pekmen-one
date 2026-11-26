@@ -126,7 +126,9 @@ class FocusSessionRepositoryImpl(
         }
     }
 
-    override suspend fun pauseActiveSession() {
+    override suspend fun pauseActiveSession() = pauseIfCurrent()
+
+    private suspend fun pauseIfCurrent(expectedId: String? = null) {
         stateMutex.withLock {
             val prefs = preferencesDataStore.preferences.first()
             val ownerId = LearningOutboxEncoder.normalizeOwner(prefs.activeOwnerUserId)
@@ -137,7 +139,9 @@ class FocusSessionRepositoryImpl(
 
             database.withTransaction {
                 val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId) ?: return@withTransaction
-                if (active.session.status != FocusSessionStatus.RUNNING.name) return@withTransaction
+                if (active.session.status != FocusSessionStatus.RUNNING.name ||
+                    (expectedId != null && active.session.id != expectedId)
+                ) return@withTransaction
                 val openSeg = active.segments.lastOrNull { it.endedAtWallMs == null }
                 val updatedSegments = transitions.closeOpenSegmentIfPresent(
                     active, openSeg, nowWall, nowElapsed, bootCount
@@ -163,7 +167,9 @@ class FocusSessionRepositoryImpl(
         }
     }
 
-    override suspend fun resumeActiveSession() {
+    override suspend fun resumeActiveSession() = resumeIfCurrent()
+
+    private suspend fun resumeIfCurrent(expectedId: String? = null) {
         stateMutex.withLock {
             val prefs = preferencesDataStore.preferences.first()
             val ownerId = LearningOutboxEncoder.normalizeOwner(prefs.activeOwnerUserId)
@@ -174,7 +180,9 @@ class FocusSessionRepositoryImpl(
 
             database.withTransaction {
                 val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId) ?: return@withTransaction
-                if (active.session.status != FocusSessionStatus.PAUSED.name) return@withTransaction
+                if (active.session.status != FocusSessionStatus.PAUSED.name ||
+                    (expectedId != null && active.session.id != expectedId)
+                ) return@withTransaction
                 val mode = FocusSessionMode.valueOf(active.session.sessionMode)
                 val currentPhase = FocusPhase.valueOf(active.session.currentPhase)
                 val remainingMs = if (mode == FocusSessionMode.STOPWATCH) {
@@ -221,7 +229,9 @@ class FocusSessionRepositoryImpl(
         }
     }
 
-    override suspend fun startAwaitingNextPhase() {
+    override suspend fun startAwaitingNextPhase() = nextPhaseIfCurrent()
+
+    private suspend fun nextPhaseIfCurrent(expectedId: String? = null) {
         stateMutex.withLock {
             val prefs = preferencesDataStore.preferences.first()
             val ownerId = LearningOutboxEncoder.normalizeOwner(prefs.activeOwnerUserId)
@@ -232,7 +242,9 @@ class FocusSessionRepositoryImpl(
 
             database.withTransaction {
                 val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId) ?: return@withTransaction
-                if (active.session.status != FocusSessionStatus.AWAITING_NEXT_PHASE.name) return@withTransaction
+                if (active.session.status != FocusSessionStatus.AWAITING_NEXT_PHASE.name ||
+                    (expectedId != null && active.session.id != expectedId)
+                ) return@withTransaction
                 val nextPhase = active.session.awaitingNextPhase?.let(FocusPhase::valueOf) ?: return@withTransaction
                 outcome = transitions.openNewPhaseLocked(active, nextPhase, nowWall, nowElapsed, bootCount)
             }
@@ -277,6 +289,15 @@ class FocusSessionRepositoryImpl(
             }
 
             dispatchEffect(outcome, prefs, nowWall, nowElapsed)
+        }
+    }
+
+    override suspend fun controlExpectedSession(sessionId: String, expectedStatus: FocusSessionStatus) {
+        when (expectedStatus) {
+            FocusSessionStatus.RUNNING -> pauseIfCurrent(sessionId)
+            FocusSessionStatus.PAUSED -> resumeIfCurrent(sessionId)
+            FocusSessionStatus.AWAITING_NEXT_PHASE -> nextPhaseIfCurrent(sessionId)
+            else -> Unit
         }
     }
 

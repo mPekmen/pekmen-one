@@ -34,8 +34,27 @@ data class ExternalCalendarItem(
     val beginWallMs: Long,
     val endWallMs: Long,
     val allDay: Boolean,
-    val calendarDisplayName: String? = null
+    val calendarDisplayName: String? = null,
+    val colorArgb: Int? = null
 )
+
+data class CalendarOccurrence(val eventId: Long, val beginWallMs: Long, val title: String)
+
+data class CalendarFocusRequest(val occurrence: CalendarOccurrence, val plannedSeconds: Long) {
+    companion object {
+        const val MAX_SECONDS = 57_600L
+
+        fun fromEvent(event: ExternalCalendarItem, chosenMinutes: Int? = null): CalendarFocusRequest? {
+            val seconds = if (event.allDay) chosenMinutes?.times(60L) ?: return null
+            else (event.endWallMs - event.beginWallMs) / 1_000L
+            if (seconds < 1) return null
+            return CalendarFocusRequest(
+                CalendarOccurrence(event.eventId, event.beginWallMs, event.title.trim().take(200)),
+                seconds.coerceAtMost(MAX_SECONDS)
+            )
+        }
+    }
+}
 
 sealed interface CalendarReadResult {
     data class Available(val events: List<ExternalCalendarItem>) : CalendarReadResult

@@ -154,7 +154,10 @@ data class FocusSessionPayload(
     val focusRating: Int? = null,
     val reflectionNote: String? = null,
     val segments: List<FocusSessionSegmentPayload> = emptyList(),
-    override val sync: SyncMetadataPayload
+    override val sync: SyncMetadataPayload,
+    val calendarEventId: Long? = null,
+    val calendarBeginWallMs: Long? = null,
+    val calendarTitle: String? = null
 ) : SyncEntityPayload {
     override val table: SyncEntityTable get() = SyncEntityTable.FOCUS_SESSIONS
 }

@@ -13,6 +13,7 @@ import net.pekmen.one.core.database.entity.FocusSessionSegmentEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
 import net.pekmen.one.core.database.relation.FocusSessionWithDetails
 import net.pekmen.one.core.model.FocusPhase
+import net.pekmen.one.core.model.CalendarFocusRequest
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.model.FocusTimeMath
@@ -56,6 +57,7 @@ internal class FocusSessionTransitionsHelper(
         val profile = requireNotNull(profileDao.getById(args.profileId)) {
             "Unknown profile: ${args.profileId}"
         }
+        require(!profile.isArchived) { "Archived profiles cannot start sessions" }
         require(profile.builtInSlug != "CUSTOM" || profile.sync.ownerUserId == ownerUserId) {
             "Profile belongs to a different account"
         }
@@ -74,7 +76,8 @@ internal class FocusSessionTransitionsHelper(
             require(linkedTopic.sync.ownerUserId == ownerUserId) { "Topic belongs to a different account" }
         }
         args.link?.taskId?.let { validateTask(it, ownerUserId) }
-        val plannedSec = when (args.mode) {
+        val calendar = validateCalendarFocus(args)
+        val plannedSec = calendar?.plannedSeconds ?: when (args.mode) {
             FocusSessionMode.POMODORO -> profile.workMinutes * 60L
             FocusSessionMode.CUSTOM -> {
                 val customMin = args.customDurationMinutes ?: args.prefs.defaultCustomMinutes
@@ -96,6 +99,9 @@ internal class FocusSessionTransitionsHelper(
             status = FocusSessionStatus.RUNNING.name,
             currentPhase = FocusPhase.FOCUS.name,
             completedFocusCycles = 0,
+            calendarEventId = calendar?.occurrence?.eventId,
+            calendarBeginWallMs = calendar?.occurrence?.beginWallMs,
+            calendarTitle = calendar?.occurrence?.title,
             startedAtWallMs = args.nowWall,
             effectiveDayDate = args.effectiveDay.toString(),
             plannedFocusSec = plannedSec,
@@ -130,6 +136,16 @@ internal class FocusSessionTransitionsHelper(
         require(task.sync.ownerUserId == ownerUserId && task.status == TaskStatus.OPEN.name) {
             "Task is unavailable for this account"
         }
+    }
+
+    private fun validateCalendarFocus(args: NewSessionArgs): CalendarFocusRequest? {
+        val link = args.link ?: return null
+        val calendar = link.calendarFocus ?: return null
+        require(args.mode == FocusSessionMode.CUSTOM && link.taskId == null)
+        require(calendar.plannedSeconds in 1..CalendarFocusRequest.MAX_SECONDS)
+        require(calendar.occurrence.title.isNotBlank() && calendar.occurrence.title.length <= 200)
+        require(calendar.occurrence.eventId >= 0 && calendar.occurrence.beginWallMs >= 0)
+        return calendar
     }
 
     suspend fun updateLinkedBookOnComplete(

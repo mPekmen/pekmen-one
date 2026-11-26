@@ -92,10 +92,19 @@ class BackupPortabilityTest {
             BackupTestFixtures.FixedTimeProvider()
         )
         val fixture = BackupTestFixtures.seedFullV2Fixture(sourceDb, sourceStore, ownerUserId = "owner-uuid-1")
+        val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
+        val calendarBegin = BackupTestFixtures.BASE_WALL_MS
+        sourceDb.portabilityDao().upsertSessions(listOf(stored.copy(
+            calendarEventId = 38L,
+            calendarBeginWallMs = calendarBegin,
+            calendarTitle = "Weekly reading",
+            plannedFocusSec = 900L
+        )))
 
         val exportedJson = sourceService.exportJsonArchive().getOrThrow()
-        assertTrue(exportedJson.contains("\"schemaVersion\": 3"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 4"))
         assertFalse(exportedJson.contains("activeOwnerUserId"))
+        assertTrue(sourceService.exportSessionsCsv().getOrThrow().contains("Weekly reading"))
 
         val targetDb = newDb()
         val targetStore = BackupTestFixtures.newDataStore(tempFolder, this, "dst_prefs")
@@ -108,7 +117,7 @@ class BackupPortabilityTest {
         val result = targetService.importJsonArchive(exportedJson)
         assertTrue(result is BackupImportResult.Success)
         val report = (result as BackupImportResult.Success).report
-        assertEquals(3, report.sourceSchemaVersion)
+        assertEquals(4, report.sourceSchemaVersion)
         assertEquals(2, report.profilesRestored)
         assertEquals(1, report.subjectsRestored)
         assertEquals(1, report.booksRestored)
@@ -118,6 +127,11 @@ class BackupPortabilityTest {
         assertEquals(1, report.tasksRestored)
 
         BackupTestFixtures.assertFullFixturePreserved(targetDb, targetStore, fixture, ownerUserId = "owner-uuid-1")
+        val restored = targetDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
+        assertEquals(38L, restored.calendarEventId)
+        assertEquals(calendarBegin, restored.calendarBeginWallMs)
+        assertEquals("Weekly reading", restored.calendarTitle)
+        assertEquals(900L, restored.plannedFocusSec)
     }
 
     @Test

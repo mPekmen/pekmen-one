@@ -34,6 +34,8 @@ import net.pekmen.one.core.designsystem.component.PekmenAdaptiveScaffold
 import net.pekmen.one.core.designsystem.component.PekmenNavDestination
 import net.pekmen.one.core.designsystem.icon.PekmenIcons
 import net.pekmen.one.core.model.CloudRlsGateStatus
+import net.pekmen.one.core.model.CalendarFocusRequest
+import net.pekmen.one.core.model.ExternalCalendarItem
 import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.model.SessionLearningLink
 import net.pekmen.one.core.portability.BackupPortabilityService
@@ -69,7 +71,10 @@ fun PekmenAppShell(
     cloudRlsGateProvider: CloudRlsGateProvider? = null,
     accountContent: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     taskToOpen: String? = null,
-    onTaskOpened: () -> Unit = {}
+    onTaskOpened: () -> Unit = {},
+    onCalendarFocus: (suspend (CalendarFocusRequest) -> Boolean)? = null,
+    calendarEventToChoose: ExternalCalendarItem? = null,
+    onCalendarEventShown: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -92,8 +97,10 @@ fun PekmenAppShell(
     }
 
     val selectedId = resolveSelectedNavId(currentDestination)
-    LaunchedEffect(taskToOpen, plannerRepository) {
-        if (taskToOpen != null && plannerRepository != null) navigateToTopLevel(PlannerRoute)
+    LaunchedEffect(taskToOpen, calendarEventToChoose, plannerRepository) {
+        if (plannerRepository != null && (taskToOpen != null || calendarEventToChoose != null)) {
+            navigateToTopLevel(PlannerRoute)
+        }
     }
 
     PekmenAdaptiveScaffold(
@@ -165,6 +172,13 @@ fun PekmenAppShell(
                     }
                     PlannerScreenRoute(
                         viewModel = vm,
+                        calendarEventToChoose = calendarEventToChoose,
+                        onCalendarEventShown = onCalendarEventShown,
+                        startCalendarFocus = onCalendarFocus?.let { start ->
+                            { request ->
+                                start(request).also { if (it) navigateToTopLevel(FocusRoute) }
+                            }
+                        },
                         onFocusOnTask = { taskId, subjectId ->
                             pendingFocusLink = SessionLearningLink(
                                 subjectId = subjectId,

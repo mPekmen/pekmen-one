@@ -68,5 +68,6 @@ data class SessionLearningLink(
     val topicId: String? = null,
     val taskId: String? = null,
     val bookStartPage: Int? = null,
-    val bookEndPage: Int? = null
+    val bookEndPage: Int? = null,
+    val calendarFocus: CalendarFocusRequest? = null
 )

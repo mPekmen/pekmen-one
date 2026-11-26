@@ -1,12 +1,15 @@
 package net.pekmen.one.core.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import net.pekmen.one.core.database.dao.AccountSessionDao
+import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.database.dao.FocusProfileDao
 import net.pekmen.one.core.database.dao.SyncOutboxDao
 import net.pekmen.one.core.database.entity.FocusProfileEntity
@@ -24,7 +27,8 @@ class FocusProfileRepositoryImpl(
     private val timeProvider: TimeProvider,
     private val accountSessionDao: AccountSessionDao? = null,
     private val preferencesDataStore: UserPreferencesDataStore? = null,
-    private val syncOutboxDao: SyncOutboxDao? = null
+    private val syncOutboxDao: SyncOutboxDao? = null,
+    private val database: PekmenDatabase? = null
 ) : FocusProfileRepository {
 
     override val profiles: Flow<List<FocusProfile>> =
@@ -39,6 +43,43 @@ class FocusProfileRepositoryImpl(
         } else {
             profileDao.observeActiveProfiles().map { entities -> entities.map { it.toDomain() } }
         }
+
+    override val archivedProfiles: Flow<List<FocusProfile>> =
+        (preferencesDataStore?.preferences?.map { it.activeOwnerUserId } ?: flowOf(null))
+            .distinctUntilChanged()
+            .flatMapLatest { ownerId ->
+                profileDao.observeArchivedProfiles(LearningOutboxEncoder.normalizeOwner(ownerId))
+                    .map { rows -> rows.map(FocusProfileEntity::toDomain) }
+            }
+
+    override suspend fun setArchived(profileId: String, archived: Boolean): Result<Unit> = runCatching {
+        val ownerId = LearningOutboxEncoder.normalizeOwner(
+            preferencesDataStore?.preferences?.first()?.activeOwnerUserId
+        )
+        val now = timeProvider.wallTimeMs()
+        requireNotNull(database).withTransaction {
+            val existing = requireNotNull(profileDao.getById(profileId))
+            require(existing.builtInSlug == BuiltInProfileSlug.CUSTOM.name && existing.sync.ownerUserId == ownerId)
+            if (existing.isArchived == archived) return@withTransaction
+            check(!archived || !profileDao.hasActiveSession(profileId))
+            val updated = existing.copy(
+                isArchived = archived,
+                sync = existing.sync.copy(
+                    version = existing.sync.version + 1L,
+                    clientUpdatedAtMs = now,
+                    syncStatus = LearningOutboxEncoder.syncStatusFor(ownerId)
+                )
+            )
+            profileDao.update(updated)
+            enqueueCustomProfileOutbox(true, updated, existing.sync.version, now)
+        }
+        preferencesDataStore?.let { store ->
+            if (archived && store.preferences.first().selectedProfileId == profileId) {
+                store.setSelectedProfileId(BuiltInProfiles.STUDY_ID)
+            }
+        }
+        Unit
+    }
 
     override suspend fun ensureSeeded() {
         if (profileDao.countProfiles() > 0) return
@@ -64,7 +105,12 @@ class FocusProfileRepositoryImpl(
         profileDao.insertAllIgnore(seeds)
     }
 
-    override suspend fun saveProfile(request: SaveProfileRequest): Result<FocusProfile> = runCatching {
+    override suspend fun saveProfile(request: SaveProfileRequest): Result<FocusProfile> {
+        val db = database ?: return writeProfile(request)
+        return runCatching { db.withTransaction { writeProfile(request).getOrThrow() } }
+    }
+
+    private suspend fun writeProfile(request: SaveProfileRequest): Result<FocusProfile> = runCatching {
         ensureSeeded()
         val now = timeProvider.wallTimeMs()
         val work = request.workMinutes.coerceIn(MIN_MINUTES, MAX_WORK_MINUTES)
