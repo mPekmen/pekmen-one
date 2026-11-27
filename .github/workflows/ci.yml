@@ -35,6 +35,10 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Build and verify the Debug APK
+        shell: pwsh
+        run: ./scripts/build-verified-debug.ps1
+
       - name: Run Detekt static analysis
         run: ./gradlew detekt --stacktrace
 
@@ -46,9 +50,6 @@ jobs:
 
       - name: Run unit, DAO, repository & Robolectric tests
         run: ./gradlew :core:model:test testDebugUnitTest --stacktrace
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
 
       - name: Verify merged manifest security invariants
         shell: pwsh

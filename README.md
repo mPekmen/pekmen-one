@@ -26,14 +26,19 @@ Open-source (**AGPL-3.0**) offline-first personal focus OS and learning companio
 ## Local Build & Verification
 
 1. Configure a full **JDK 21** with `jlink` and **Android SDK** (API 35). Set `ANDROID_HOME` or use an untracked `local.properties` with `sdk.dir=...`.
-2. Run static analysis, license audit, unit/data tests, and debug APK build:
-   ```bash
-   ./gradlew detekt lintDebug licenseeDebug :core:model:test testDebugUnitTest assembleDebug
+2. Build a clean debug APK and verify that its DEX files contain the first-party runtime classes. This needs PowerShell 7 and Python 3.
+   ```powershell
+   ./scripts/build-verified-debug.ps1
    ```
-3. Run the local security & merged-manifest audit (PowerShell):
+3. Run static analysis, license audit, and unit/data tests:
+   ```bash
+   ./gradlew detekt lintDebug licenseeDebug :core:model:test testDebugUnitTest
+   ```
+4. Run the local security & merged-manifest audit (PowerShell):
    ```powershell
    ./scripts/verify-security.ps1 -AllowCloudPermissions
    ```
+5. After an approved in-place installation on an unlocked Android device, check the installed debug package with `python3 scripts/smoke-debug-startup.py` (or `py -3` on Windows). This restarts the app and checks the foreground activity, process stability, and crash log without clearing app data.
 
 ## License
 
