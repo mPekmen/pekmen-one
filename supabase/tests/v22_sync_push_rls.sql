@@ -30,6 +30,30 @@ DECLARE
           "segmentIndex":0,"phase":"FOCUS","startedAtWallMs":100,"startedAtElapsedMs":100,
           "bootCount":1,"lastCheckpointedDurationMs":0,"endedAtWallMs":1100,"durationMs":1000}]}}';
 BEGIN
+    BEGIN
+        PERFORM public.pekmen_sync_push_checked_batch(jsonb_build_object('mutations', jsonb_build_array(mutation)));
+        RAISE EXCEPTION 'Client can bypass batch validation';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.pekmen_sync_push_v1(jsonb_build_object('mutations', (
+            SELECT jsonb_agg(mutation) FROM generate_series(1, 21)
+        )));
+        RAISE EXCEPTION 'Too many mutations were accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(
+            jsonb_set(mutation, '{payload,title}', to_jsonb(repeat('a', 132000)))
+        )));
+        RAISE EXCEPTION 'Oversized mutation was accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.pekmen_sync_push_v1('{"mutations":[false]}'::jsonb);
+        RAISE EXCEPTION 'Malformed mutation was accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
     response := public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(mutation)));
     IF response #>> '{results,0,resolvedVersion}' IS DISTINCT FROM '1' THEN
         RAISE EXCEPTION 'First push was not acknowledged';

@@ -15,9 +15,17 @@ Pekmen One keeps personal data in account-scoped local storage. Cloud networking
 - **Conflict comparator**: `public.should_incoming_mutation_win(...)` enforcing tombstone-first, then `client_updated_at_ms`, then `version`
 - **Private Circles (M6)**: `social_circles`, `social_circle_memberships`, `social_member_summaries` + `public.join_circle_by_invite_code(...)`
 
-The V2.2 migrations run in filename order, from `20261127000001` through `20261127000005`. They add the recovery manifest, restrict the circle membership RPC, add delta reads and tombstone protection, enable batched writes through a dedicated non-login role subject to RLS, and add an allowlist of portable focus preferences. Migration `20261127000004` needs a migration identity that can create and assign the dedicated role. Verify this on a disposable instance before deployment.
+Apply the baseline migration `20261119000001`, then V2.2 migrations `20261127000001` through `20261127000007` in filename order. Migration 06 restricts recovery writes to the versioned RPC and bounds batch payloads. Migration 07 adds weekday goals and owned skill topic IDs. Migrations 04 and 06 require a migration identity that can create and assign the dedicated non-login roles.
 
 Enable the Android sync path with `-Ppekmen.syncEnabled=true` after the matching migrations and two-account tests pass in the target test environment. Configure the Supabase origin and publishable key locally.
+
+For staging, use a separate project origin, Android App Links host and synthetic sign-in accounts. Set Gradle properties outside the repository for that build. The authenticated capability RPC checks the schema contract. Record the PostgreSQL/RLS and PostgREST results separately. Configure ingress request limits before JSON parsing. The SQL RPCs enforce an 8 KiB recovery payload, a 1 MiB sync request, 128 KiB per mutation and 20 mutations per batch.
+
+After migration and the SQL fixtures, run `scripts/test-staging-recovery.ps1 -StagingUrl <approved-staging-origin> -ExpectedStagingHost <approved-staging-host>` in PowerShell 7. Supply the publishable key and two unused synthetic user tokens through `PEKMEN_STAGING_PUBLISHABLE_KEY`, `PEKMEN_STAGING_FIXTURE_A_ACCESS` and `PEKMEN_STAGING_FIXTURE_B_ACCESS`. The HTTP fixture creates a recovery row for synthetic account A.
+
+On a disposable emulator, sign in as A, set a weekday goal and skill topic, complete a linked focus session offline, reconnect and sync. On a second clean emulator, sign in as A and verify recovery, history and preferences. Sign in as B and verify A's data remains inaccessible. Edit the same revision on both A devices and confirm the server rejects the stale revision. Repeat with a deletion to confirm the tombstone prevents a stale update from resurrecting the record.
+
+For the device acceptance check, use synthetic account content and test both widget sizes in Turkish and English with light and dark themes. Check idle, running, paused, waiting for the next phase, signed-out and locked states. Use a long topic and calendar title, and check 100% and enlarged font sizes. Confirm that the primary control remains visible, a stale widget action cannot finish a new timer, and switching accounts hides the previous account’s data. Record launcher visual results separately from automated state tests.
 
 ## Security & RLS Invariants
 
@@ -35,6 +43,8 @@ supabase db push --local
 ```
 
 Run each SQL file in `supabase/tests` with `psql -X -v ON_ERROR_STOP=1` against a disposable local database after applying the migrations. The tests use synthetic identities and roll back their fixtures.
+
+For the concurrent recovery regression, run `tests/concurrency/seed_recovery.sql` on a fresh disposable test database, run `pgbench -n -c 2 -j 2 -t 1 -f tests/concurrency/recovery.pgbench` against the same database, and finish with `tests/concurrency/verify_recovery.sql`.
 
 Verify RLS with two separate authenticated test JWTs (`User A` and `User B`):
 1. Confirm `User B` cannot `SELECT`, `INSERT`, `UPDATE`, or `DELETE` any row owned by `User A`.

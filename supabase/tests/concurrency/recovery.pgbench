@@ -1,0 +1,13 @@
+BEGIN;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub = '90000000-0000-4000-8000-000000000009';
+SELECT public.pekmen_write_account_recovery_v2(2, jsonb_build_object(
+    'display_name', format('Synthetic competing writer %s', :client_id),
+    'username', 'fixture_race', 'purpose', 'Study', 'categories', ARRAY['STUDY'],
+    'daily_goal_minutes', 31, 'weekly_goal_minutes', 150,
+    'preferred_profile_id', '01900000-0000-7000-8000-000000000001',
+    'focus_preferences', '{"theme":"SYSTEM","rolloverHour":4,"customMinutes":45,
+      "autoStartBreaks":false,"autoStartNextFocus":false,"customBreakEnabled":false}'::jsonb
+));
+SELECT pg_sleep(0.3);
+COMMIT;
