@@ -315,6 +315,18 @@ class FocusSessionRepositoryImpl(
         note: String?,
         bookEndPage: Int?,
         markTopicMastered: Boolean
+    ): FocusSession? = completeSession(null, trimmedFocusSeconds, rating, note, bookEndPage, markTopicMastered)
+
+    override suspend fun finishExpectedSession(sessionId: String): FocusSession? =
+        completeSession(sessionId, null, null, null, null, false)
+
+    private suspend fun completeSession(
+        expectedId: String?,
+        trimmedFocusSeconds: Long?,
+        rating: Int?,
+        note: String?,
+        bookEndPage: Int?,
+        markTopicMastered: Boolean
     ): FocusSession? = stateMutex.withLock {
         val prefs = preferencesDataStore.preferences.first()
         val ownerId = LearningOutboxEncoder.normalizeOwner(
@@ -328,7 +340,8 @@ class FocusSessionRepositoryImpl(
 
         database.withTransaction {
             val active = accountSessionDao.getActiveSessionByOwnerOnce(ownerId)
-            if (active != null && transitions.isCompletableStatus(active.session.status)) {
+            val sameSession = expectedId == null || active?.session?.id == expectedId
+            if (active != null && sameSession && transitions.isCompletableStatus(active.session.status)) {
                 val openSeg = active.segments.lastOrNull { it.endedAtWallMs == null }
                 val updatedSegments = transitions.closeOpenSegmentIfPresent(
                     active, openSeg, nowWall, nowElapsed, bootCount

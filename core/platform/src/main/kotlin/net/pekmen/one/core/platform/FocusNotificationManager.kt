@@ -8,9 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioAttributes
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import net.pekmen.one.core.model.FocusPhase
+import net.pekmen.one.core.model.PhaseAlertPreference
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -19,7 +22,8 @@ class FocusNotificationManager(
     private val permissionChecker: SystemPermissionChecker,
     private val launcherActivityClass: Class<out Activity>,
     private val ownerId: String? = null,
-    private val publish: (() -> Unit) -> Unit = { it() }
+    private val publish: (() -> Unit) -> Unit = { it() },
+    private val phaseAlertPreference: () -> PhaseAlertPreference = { PhaseAlertPreference() }
 ) : FocusNotificationGateway {
 
     private val notificationManager: NotificationManagerCompat = NotificationManagerCompat.from(context)
@@ -108,7 +112,7 @@ class FocusNotificationManager(
         } else {
             context.getString(R.string.notif_paused_body, formattedFocus)
         }
-        val channelId = if (interruptedByReboot) CHANNEL_TRANSITIONS else CHANNEL_ONGOING
+        val channelId = if (interruptedByReboot) phaseChannel() else CHANNEL_ONGOING
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_focus)
@@ -150,7 +154,7 @@ class FocusNotificationManager(
             context.getString(R.string.notif_awaiting_finish_body)
         }
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_TRANSITIONS)
+        val builder = NotificationCompat.Builder(context, phaseChannel())
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(context.getString(R.string.notif_awaiting_title, profileName))
             .setContentText(body)
@@ -189,7 +193,7 @@ class FocusNotificationManager(
             context.getString(R.string.notif_awaiting_finish_body)
         }
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_TRANSITIONS)
+        val notification = NotificationCompat.Builder(context, phaseChannel())
             .setSmallIcon(R.drawable.ic_stat_focus)
             .setContentTitle(context.getString(R.string.notif_awaiting_title, profileName))
             .setContentText(body)
@@ -200,6 +204,34 @@ class FocusNotificationManager(
             .build()
 
         postSafely(NOTIFICATION_ID_TRANSITION_ALERT, notification)
+    }
+
+    private fun phaseChannel(): String {
+        val preference = phaseAlertPreference()
+        if (preference.sound && preference.vibration) return CHANNEL_TRANSITIONS
+        val id = when {
+            preference.sound -> "pekmen_phase_sound"
+            preference.vibration -> "pekmen_phase_vibration"
+            else -> "pekmen_phase_silent"
+        }
+        val label = when {
+            preference.sound -> R.string.channel_focus_sound
+            preference.vibration -> R.string.channel_focus_vibration
+            else -> R.string.channel_focus_silent
+        }
+        val importance = if (preference.sound || preference.vibration) {
+            NotificationManager.IMPORTANCE_HIGH
+        } else NotificationManager.IMPORTANCE_LOW
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager?.getNotificationChannel(id) == null) {
+            manager?.createNotificationChannel(NotificationChannel(id, context.getString(label), importance).apply {
+                enableVibration(preference.vibration)
+                val sound = Settings.System.DEFAULT_NOTIFICATION_URI.takeIf { preference.sound }
+                val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+                setSound(sound, attributes)
+            })
+        }
+        return id
     }
 
     @SuppressLint("MissingPermission")

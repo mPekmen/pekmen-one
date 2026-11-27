@@ -77,7 +77,8 @@ class AppContainer internal constructor(context: Context, private val storage: P
             permissionChecker = permissionChecker,
             launcherActivityClass = MainActivity::class.java,
             ownerId = storage?.accountId?.value,
-            publish = ::personalEffect
+            publish = ::personalEffect,
+            phaseAlertPreference = { storage?.phaseAlerts?.value ?: net.pekmen.one.core.model.PhaseAlertPreference() }
         )
     }
 

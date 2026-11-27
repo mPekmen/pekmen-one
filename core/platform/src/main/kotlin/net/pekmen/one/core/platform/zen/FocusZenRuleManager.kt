@@ -10,7 +10,6 @@ import android.service.notification.Condition
 import android.service.notification.ZenDeviceEffects
 import android.service.notification.ZenPolicy
 import androidx.annotation.RequiresApi
-import net.pekmen.one.core.model.BuiltInProfileSlug
 import net.pekmen.one.core.model.FocusPhase
 import net.pekmen.one.core.model.FocusProfile
 import net.pekmen.one.core.model.FocusSessionStatus
@@ -75,7 +74,7 @@ class FocusZenRuleManager(
         }
 
         return try {
-            val rule = buildAutomaticZenRule(profile)
+            val rule = buildAutomaticZenRule()
             val ruleId = upsertOwnedRule(rule)
             if (ruleId.isNullOrBlank()) {
                 ZenRuleActionResult.Failed(
@@ -147,22 +146,18 @@ class FocusZenRuleManager(
         return createdId
     }
 
-    private fun buildAutomaticZenRule(profile: FocusProfile): AutomaticZenRule {
+    private fun buildAutomaticZenRule(): AutomaticZenRule {
         val policy = ZenPolicy.Builder()
             .allowAlarms(true)
             .allowMedia(true)
             .build()
-        val applyVisualEffects = profile.builtInSlug == BuiltInProfileSlug.STUDY ||
-            profile.builtInSlug == BuiltInProfileSlug.SLEEP
-
         return if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
             sdkIntProvider() >= Build.VERSION_CODES.VANILLA_ICE_CREAM
         ) {
             buildApi35ZenRule(
                 ruleName = ruleNameProvider(),
-                policy = policy,
-                applyVisualEffects = applyVisualEffects
+                policy = policy
             )
         } else {
             buildPreApi35ZenRule(
@@ -175,13 +170,10 @@ class FocusZenRuleManager(
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun buildApi35ZenRule(
         ruleName: String,
-        policy: ZenPolicy,
-        applyVisualEffects: Boolean
+        policy: ZenPolicy
     ): AutomaticZenRule {
-        val deviceEffects = ZenDeviceEffects.Builder()
-            .setShouldDimWallpaper(applyVisualEffects)
-            .setShouldDisplayGrayscale(applyVisualEffects)
-            .build()
+        // Pass an explicit empty effect set to clear effects on previously saved app rules.
+        val deviceEffects = ZenDeviceEffects.Builder().build()
         val builder = AutomaticZenRule.Builder(ruleName, CONDITION_URI)
             .setType(AutomaticZenRule.TYPE_OTHER)
             .setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)

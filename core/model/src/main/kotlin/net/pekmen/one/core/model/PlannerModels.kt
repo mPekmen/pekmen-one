@@ -35,7 +35,8 @@ data class ExternalCalendarItem(
     val endWallMs: Long,
     val allDay: Boolean,
     val calendarDisplayName: String? = null,
-    val colorArgb: Int? = null
+    val colorArgb: Int? = null,
+    val calendarId: Long? = null
 )
 
 data class CalendarOccurrence(val eventId: Long, val beginWallMs: Long, val title: String)

@@ -55,10 +55,25 @@ internal suspend fun PekmenApplication.readFocusWidget(wide: Boolean): FocusWidg
 
 internal suspend fun AppContainer.widgetCalendarEvents(now: Long): List<ExternalCalendarItem> =
     withContext(Dispatchers.IO) {
+        val selected = userPreferencesDataStore.widgetCalendarIds.first()
+        if (selected.isEmpty()) return@withContext emptyList()
+        availableFocusCalendarEvents(now).filter { event ->
+            event.calendarId?.toString() in selected && event.title.lowercase().let { title ->
+                excludedSuggestionWords.none(title::contains)
+            }
+        }
+    }
+
+internal suspend fun AppContainer.availableFocusCalendarEvents(now: Long): List<ExternalCalendarItem> =
+    withContext(Dispatchers.IO) {
         val result = plannerRepository.readCalendarEvents(now, now + 7 * 86_400_000L)
         (result as? CalendarReadResult.Available)?.events.orEmpty()
             .filter { it.endWallMs > now }.sortedBy { it.beginWallMs }
     }
+
+private val excludedSuggestionWords = setOf(
+    "hastane", "randevu", "doktor", "ulaşım", "uçuş", "hospital", "appointment", "commute", "flight"
+)
 
 private fun widgetClock(active: ActiveSessionSnapshot, diagnostics: SystemDiagnosticsRepository): WidgetClock {
     val elapsed = diagnostics.currentElapsedRealtimeMs()

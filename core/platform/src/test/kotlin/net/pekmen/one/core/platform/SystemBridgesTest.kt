@@ -146,8 +146,8 @@ class SystemBridgesTest {
         assertEquals(ownedId, recordingGateway.stateUpdates.last().first)
         assertEquals(Condition.STATE_TRUE, recordingGateway.stateUpdates.last().second.state)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            assertTrue(storedRule?.deviceEffects?.shouldDimWallpaper() == true)
-            assertTrue(storedRule?.deviceEffects?.shouldDisplayGrayscale() == true)
+            assertFalse(storedRule?.deviceEffects?.shouldDimWallpaper() == true)
+            assertFalse(storedRule?.deviceEffects?.shouldDisplayGrayscale() == true)
         }
 
         // Switching to WORK updates the same ruleId cleanly and clears Study visual effects.
@@ -211,8 +211,8 @@ class SystemBridgesTest {
         val sleepId = (sleepResult as ZenRuleActionResult.Activated).ruleId
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             val sleepRule = notificationManager.getAutomaticZenRule(sleepId)
-            assertTrue(sleepRule?.deviceEffects?.shouldDimWallpaper() == true)
-            assertTrue(sleepRule?.deviceEffects?.shouldDisplayGrayscale() == true)
+            assertFalse(sleepRule?.deviceEffects?.shouldDimWallpaper() == true)
+            assertFalse(sleepRule?.deviceEffects?.shouldDisplayGrayscale() == true)
         }
 
         idStore.clearOwnedRuleId()

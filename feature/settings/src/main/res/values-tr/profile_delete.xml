@@ -1,0 +1,5 @@
+<resources>
+    <string name="settings_profile_restore_short">Geri getir</string>
+    <string name="settings_profile_delete">Kalıcı sil</string>
+    <string name="settings_profile_delete_confirm">%1$s profillerden kaldırılsın mı? Geçmiş oturumlar ve istatistikler korunur.</string>
+</resources>

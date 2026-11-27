@@ -174,6 +174,12 @@ class SettingsViewModel(
         }
     }
 
+    fun deleteArchivedProfile(profile: FocusProfile) {
+        viewModelScope.launch {
+            archiveError.value = profileRepository.deleteArchivedProfile(profile.id).isFailure
+        }
+    }
+
     fun exportBackupJson(uri: Uri, resolver: ContentResolver) {
         val service = backupPortabilityService ?: return
         runPortabilityWrite(ExportFormat.JSON, uri, resolver) { service.exportJsonArchive() }

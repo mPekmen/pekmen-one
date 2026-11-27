@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -96,6 +100,7 @@ fun SettingsRoute(
         onDismissProfileEditor = viewModel::dismissProfileEditor,
         onSaveProfile = viewModel::saveProfile,
         onChangeProfileArchive = viewModel::changeProfileArchive,
+        onDeleteArchivedProfile = viewModel::deleteArchivedProfile,
         onExportBackupJson = { viewModel.exportBackupJson(it, resolver) },
         onRestoreBackupJson = { viewModel.restoreBackupJson(it, resolver) },
         onExportCsv = { target, uri -> viewModel.exportCsv(target, uri, resolver) },
@@ -124,7 +129,8 @@ fun SettingsScreen(
     onExportCsv: (PortabilityCsvTarget, Uri) -> Unit = { _, _ -> },
     onCloudAction: (CloudAccountAction) -> Unit = {},
     onManageAccount: (() -> Unit)? = null,
-    onChangeProfileArchive: (FocusProfile, Boolean) -> Unit = { _, _ -> }
+    onChangeProfileArchive: (FocusProfile, Boolean) -> Unit = { _, _ -> },
+    onDeleteArchivedProfile: (FocusProfile) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -176,7 +182,9 @@ fun SettingsScreen(
                     onEditProfile = onEditProfile,
                     onCreateProfile = onCreateProfile
                 )
-                ProfileArchiveRows(state.archivedProfiles, state.archiveError, onChangeProfileArchive)
+                ProfileArchiveRows(
+                    state.archivedProfiles, state.archiveError, onChangeProfileArchive, onDeleteArchivedProfile
+                )
             }
 
             item {
@@ -242,16 +250,43 @@ fun SettingsScreen(
 private fun ProfileArchiveRows(
     archived: List<FocusProfile>,
     failed: Boolean,
-    onChange: (FocusProfile, Boolean) -> Unit
+    onChange: (FocusProfile, Boolean) -> Unit,
+    onDelete: (FocusProfile) -> Unit
 ) {
+    var confirm by remember { mutableStateOf<FocusProfile?>(null) }
     if (failed) Text(stringResource(R.string.settings_profile_archive_failed), color = MaterialTheme.colorScheme.error)
     if (archived.isNotEmpty()) {
-        Text(stringResource(R.string.settings_archived_profiles), style = MaterialTheme.typography.titleMedium)
-        archived.forEach { profile ->
-            TextButton(onClick = { onChange(profile, false) }) {
-                Text(stringResource(R.string.settings_profile_restore_archive, profile.localizedName()))
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.settings_archived_profiles), style = MaterialTheme.typography.titleMedium)
+                archived.forEach { profile ->
+                    Text(profile.localizedName(), style = MaterialTheme.typography.bodyLarge)
+                    Row {
+                        TextButton(onClick = { onChange(profile, false) }) {
+                            Text(stringResource(R.string.settings_profile_restore_short))
+                        }
+                        TextButton(onClick = { confirm = profile }) {
+                            Text(stringResource(R.string.settings_profile_delete))
+                        }
+                    }
+                }
             }
         }
+    }
+    confirm?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.settings_profile_delete)) },
+            text = { Text(stringResource(R.string.settings_profile_delete_confirm, profile.localizedName())) },
+            confirmButton = {
+                TextButton(onClick = { confirm = null; onDelete(profile) }) {
+                    Text(stringResource(R.string.settings_profile_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = null }) { Text(stringResource(android.R.string.cancel)) }
+            }
+        )
     }
 }
 

@@ -59,6 +59,16 @@
     <string name="widget_today">Today · %1$s</string>
     <string name="widget_goal">Goal · %1$d min</string>
     <string name="widget_start">Start</string>
+    <string name="widget_finish">Finish</string>
+    <string name="widget_progress_summary">%1$s / %2$d min</string>
+    <string name="widget_calendar_sources">Widget focus calendars</string>
+    <string name="widget_calendar_no_sources">No calendars with upcoming events are available. Check calendar access.</string>
+    <string name="widget_calendar_number">Calendar %1$d</string>
+    <string name="phase_alert_title">Focus transition alerts</string>
+    <string name="phase_alert_sound">Play sound</string>
+    <string name="phase_alert_vibration">Vibrate</string>
+    <string name="phase_alert_exact_help">Turn both off for silent alerts. Exact alarm permission controls transition timing. Android notification settings also apply.</string>
+    <string name="phase_alert_system">Android notification settings</string>
     <string name="widget_pause">Pause</string>
     <string name="widget_resume">Resume</string>
     <string name="widget_next_phase">Continue</string>

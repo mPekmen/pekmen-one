@@ -59,6 +59,16 @@
     <string name="widget_today">Bugün · %1$s</string>
     <string name="widget_goal">Hedef · %1$d dk</string>
     <string name="widget_start">Başlat</string>
+    <string name="widget_finish">Bitir</string>
+    <string name="widget_progress_summary">%1$s / %2$d dk</string>
+    <string name="widget_calendar_sources">Widget odak takvimleri</string>
+    <string name="widget_calendar_no_sources">Yaklaşan etkinliği olan takvim bulunamadı. Takvim erişimini kontrol edin.</string>
+    <string name="widget_calendar_number">Takvim %1$d</string>
+    <string name="phase_alert_title">Odak geçişi bildirimleri</string>
+    <string name="phase_alert_sound">Ses çal</string>
+    <string name="phase_alert_vibration">Titreşim</string>
+    <string name="phase_alert_exact_help">Sessiz bildirim için ikisini de kapatın. Tam zamanlı alarm izni geçiş zamanlamasını belirler. Android bildirim ayarları da geçerlidir.</string>
+    <string name="phase_alert_system">Android bildirim ayarları</string>
     <string name="widget_pause">Duraklat</string>
     <string name="widget_resume">Devam et</string>
     <string name="widget_next_phase">Sürdür</string>

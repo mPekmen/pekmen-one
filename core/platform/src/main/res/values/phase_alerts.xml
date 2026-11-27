@@ -1,0 +1,5 @@
+<resources>
+    <string name="channel_focus_sound">Focus transitions with sound</string>
+    <string name="channel_focus_vibration">Focus transitions with vibration</string>
+    <string name="channel_focus_silent">Silent focus transitions</string>
+</resources>

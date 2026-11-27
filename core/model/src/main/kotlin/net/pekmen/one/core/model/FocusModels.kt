@@ -43,6 +43,8 @@ enum class SyncStatus {
     SYNC_ERROR
 }
 
+data class PhaseAlertPreference(val sound: Boolean = true, val vibration: Boolean = true)
+
 data class UserPreferences(
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
     val dayRolloverHour: Int = EffectiveDayCalculator.DEFAULT_ROLLOVER_HOUR,

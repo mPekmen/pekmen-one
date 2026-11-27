@@ -45,6 +45,8 @@ interface FocusProfileRepository {
     val archivedProfiles: Flow<List<FocusProfile>> get() = kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun setArchived(profileId: String, archived: Boolean): Result<Unit> =
         Result.failure(UnsupportedOperationException())
+    suspend fun deleteArchivedProfile(profileId: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
     suspend fun ensureSeeded()
     suspend fun saveProfile(request: SaveProfileRequest): Result<FocusProfile>
 }
@@ -63,6 +65,7 @@ interface FocusSessionRepository {
     suspend fun resumeActiveSession()
     suspend fun startAwaitingNextPhase()
     suspend fun controlExpectedSession(sessionId: String, expectedStatus: FocusSessionStatus) = Unit
+    suspend fun finishExpectedSession(sessionId: String): FocusSession? = null
     suspend fun skipBreakAndStartFocus()
     suspend fun freezeActiveSessionForWrapUp(): ActiveSessionSnapshot?
 

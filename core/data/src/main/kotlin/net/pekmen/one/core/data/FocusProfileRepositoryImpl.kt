@@ -105,6 +105,25 @@ class FocusProfileRepositoryImpl(
         profileDao.insertAllIgnore(seeds)
     }
 
+    override suspend fun deleteArchivedProfile(profileId: String): Result<Unit> = runCatching {
+        val owner = LearningOutboxEncoder.normalizeOwner(preferencesDataStore?.preferences?.first()?.activeOwnerUserId)
+        val now = timeProvider.wallTimeMs()
+        requireNotNull(database).withTransaction {
+            val existing = requireNotNull(profileDao.getById(profileId))
+            require(existing.builtInSlug == BuiltInProfileSlug.CUSTOM.name && existing.sync.ownerUserId == owner)
+            check(existing.isArchived && !profileDao.hasActiveSession(profileId))
+            // The retained row supplies historical display values and preserves the session FK.
+            val tombstone = existing.copy(sync = existing.sync.copy(
+                deletedAtMs = now,
+                clientUpdatedAtMs = now,
+                version = existing.sync.version + 1,
+                syncStatus = LearningOutboxEncoder.syncStatusFor(owner)
+            ))
+            profileDao.update(tombstone)
+            enqueueCustomProfileOutbox(true, tombstone, existing.sync.version, now)
+        }
+    }
+
     override suspend fun saveProfile(request: SaveProfileRequest): Result<FocusProfile> {
         val db = database ?: return writeProfile(request)
         return runCatching { db.withTransaction { writeProfile(request).getOrThrow() } }
@@ -196,7 +215,7 @@ class FocusProfileRepositoryImpl(
         syncOutboxDao?.enqueue(
             LearningOutboxEncoder.buildProfileMutation(
                 entity = entity,
-                opType = "UPSERT",
+                opType = if (entity.sync.deletedAtMs == null) "UPSERT" else "DELETE",
                 baseVersion = baseVersion,
                 nowMs = nowMs
             )

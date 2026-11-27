@@ -18,7 +18,7 @@ internal const val WIDGET_OWNER_EXTRA = "net.pekmen.one.widget.OWNER"
 internal const val WIDGET_EVENT_EXTRA = "net.pekmen.one.widget.EVENT"
 internal const val WIDGET_BEGIN_EXTRA = "net.pekmen.one.widget.BEGIN"
 
-internal enum class WidgetCommand { START, PAUSE, RESUME, NEXT, EVENT }
+internal enum class WidgetCommand { START, PAUSE, RESUME, NEXT, EVENT, FINISH }
 internal data class WidgetControl(val label: Int, val command: WidgetCommand)
 
 internal fun widgetControl(status: FocusSessionStatus?): WidgetControl = when (status) {
@@ -65,6 +65,7 @@ class FocusWidgetAction : ActionCallback {
                     local.sessionRepository.controlExpectedSession(session.id, session.status)
                 }
                 WidgetCommand.EVENT -> local.startWidgetEvent(parameters[EVENT], parameters[BEGIN])
+                WidgetCommand.FINISH -> local.sessionRepository.finishExpectedSession(requireNotNull(active).session.id)
             }
         }
         app.requestFocusWidgetsUpdate()
@@ -83,6 +84,9 @@ internal fun widgetActionMatches(
         WidgetCommand.PAUSE -> status == FocusSessionStatus.RUNNING
         WidgetCommand.RESUME -> status == FocusSessionStatus.PAUSED
         WidgetCommand.NEXT -> status == FocusSessionStatus.AWAITING_NEXT_PHASE
+        WidgetCommand.FINISH -> current != null && status in setOf(
+            FocusSessionStatus.RUNNING, FocusSessionStatus.PAUSED, FocusSessionStatus.AWAITING_NEXT_PHASE
+        )
     }
 }
 

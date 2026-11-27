@@ -70,6 +70,7 @@ class CalendarInstancesReader(
         val allDayIdx = cursor.getColumnIndex(CalendarContract.Instances.ALL_DAY)
         val calNameIdx = cursor.getColumnIndex(CalendarContract.Instances.CALENDAR_DISPLAY_NAME)
         val colorIdx = cursor.getColumnIndex(CalendarContract.Instances.DISPLAY_COLOR)
+        val calendarIdIdx = cursor.getColumnIndex(CalendarContract.Instances.CALENDAR_ID)
 
         if (beginIdx < 0) return emptyList()
 
@@ -106,7 +107,8 @@ class CalendarInstancesReader(
                     endWallMs = endMs,
                     allDay = allDay,
                     calendarDisplayName = calendarName,
-                    colorArgb = colorIdx.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getInt)
+                    colorArgb = colorIdx.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getInt),
+                    calendarId = calendarIdIdx.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)
                 )
             )
         }
@@ -121,7 +123,8 @@ class CalendarInstancesReader(
             CalendarContract.Instances.END,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Instances.DISPLAY_COLOR
+            CalendarContract.Instances.DISPLAY_COLOR,
+            CalendarContract.Instances.CALENDAR_ID
         )
     }
 }

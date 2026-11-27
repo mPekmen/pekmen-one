@@ -1,0 +1,5 @@
+<resources>
+    <string name="settings_profile_restore_short">Restore</string>
+    <string name="settings_profile_delete">Delete permanently</string>
+    <string name="settings_profile_delete_confirm">Remove %1$s from profiles? Historical sessions and statistics will be kept.</string>
+</resources>

@@ -111,6 +111,7 @@ class FocusEngineRepositoryTest {
         assertEquals(670L, session.plannedFocusSec)
         assertTrue(profiles.setArchived(profile.id, true).isFailure)
         sessions.controlExpectedSession("stale-widget-id", FocusSessionStatus.RUNNING)
+        assertNull(sessions.finishExpectedSession("stale-widget-id"))
         assertEquals(FocusSessionStatus.RUNNING, sessions.activeSession.first()?.session?.status)
         fakeTime.advanceBy(180_000L)
         assertEquals(180L, sessions.completeActiveSession()?.actualFocusSec)
@@ -124,6 +125,13 @@ class FocusEngineRepositoryTest {
         assertEquals(profile.id, historical.profile.id)
         profiles.setArchived(profile.id, false).getOrThrow()
         assertTrue(profiles.profiles.first().any { it.id == profile.id })
+        assertTrue(profiles.deleteArchivedProfile(profile.id).isFailure)
+        assertTrue(profiles.deleteArchivedProfile(BuiltInProfiles.STUDY_ID).isFailure)
+        profiles.setArchived(profile.id, true).getOrThrow()
+        profiles.deleteArchivedProfile(profile.id).getOrThrow()
+        assertTrue(profiles.archivedProfiles.first().isEmpty())
+        assertTrue(profiles.setArchived(profile.id, false).isFailure)
+        assertEquals("Reading", history.observeRecentCompletedSessions().first().single().profile.customName)
     }
 
     @Test

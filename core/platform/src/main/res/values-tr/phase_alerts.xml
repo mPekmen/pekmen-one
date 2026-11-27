@@ -1,0 +1,5 @@
+<resources>
+    <string name="channel_focus_sound">Sesli odak geçişleri</string>
+    <string name="channel_focus_vibration">Titreşimli odak geçişleri</string>
+    <string name="channel_focus_silent">Sessiz odak geçişleri</string>
+</resources>

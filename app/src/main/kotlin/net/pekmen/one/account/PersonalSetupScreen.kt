@@ -254,6 +254,8 @@ internal fun AccountProfileScreen(
             FocusPreferencesEditor(accounts, active) { editPreferences = false }
         }
         CloudSyncPanel(accounts, active.account)
+        FocusCalendarSources(active.account)
+        PhaseAlertPanel(active.account)
         OutlinedButton(onClick = { confirmSignOut = true }, enabled = !action.busy) {
             Text(stringResource(R.string.auth_sign_out))
         }

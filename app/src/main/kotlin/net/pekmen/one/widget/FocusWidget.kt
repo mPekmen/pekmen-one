@@ -8,25 +8,33 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.ButtonDefaults
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity as actionStartWidgetActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Column
+import androidx.glance.layout.Alignment
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -55,6 +63,11 @@ class WideFocusWidget : FocusWidget(wide = true)
 
 abstract class FocusWidget(private val wide: Boolean) : GlanceAppWidget() {
     override val stateDefinition = null
+    override val sizeMode = if (wide) {
+        SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(230.dp, 110.dp), DpSize(230.dp, 150.dp)))
+    } else {
+        SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(110.dp, 150.dp)))
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -65,7 +78,7 @@ abstract class FocusWidget(private val wide: Boolean) : GlanceAppWidget() {
             val snapshot by snapshots.collectAsState(initial = initial)
             val access by app.accounts.access.collectAsState()
             val readyId = (access as? AccountAccess.Personal)?.takeIf { it.setup.completed }?.account?.id?.value
-            RenderFocusWidget(snapshot?.takeIf { readyId == it.ownerId }, wide)
+            RenderFocusWidget(snapshot?.takeIf { readyId == it.ownerId }, wide && LocalSize.current.width >= 230.dp)
         }
     }
 }
@@ -77,14 +90,23 @@ private fun RenderFocusWidget(state: FocusWidgetState?, wide: Boolean) {
     val background = widgetColor(context, theme, R.color.widget_surface, Color(0xFFF4EEFF), Color(0xFF19142B))
     val foreground = widgetColor(context, theme, R.color.widget_foreground, Color(0xFF282040), Color(0xFFF0E9FF))
     val accent = widgetColor(context, theme, R.color.widget_accent, Color(0xFF6743AA), Color(0xFFCAAFFF))
-    Column(modifier = GlanceModifier.fillMaxSize().background(background).padding(10.dp)) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize().background(background).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         if (state == null) {
-            Text(context.getString(R.string.widget_locked), style = TextStyle(color = foreground))
-            Button(context.getString(R.string.widget_open), actionStartActivity<MainActivity>())
+            Text(context.getString(R.string.widget_locked), style = TextStyle(color = foreground), maxLines = 1)
+            Button(context.getString(R.string.widget_open), actionStartActivity<MainActivity>(),
+                colors = ButtonDefaults.buttonColors(accent, background))
         } else {
-            WidgetSummary(state, foreground, accent)
+            if (!wide) Text(
+                context.getString(R.string.app_name), style = TextStyle(color = foreground, fontSize = 11.sp)
+            )
             WidgetTimer(state, foreground)
-            if (wide) WidgetDetails(state, foreground)
+            WidgetSummary(state, foreground, accent, background)
+            if (wide) WidgetDetails(state, foreground, accent, background)
+            WidgetControls(state, wide, accent, background)
         }
     }
 }
@@ -100,14 +122,21 @@ private fun widgetColor(
 )
 
 @Composable
-private fun WidgetSummary(state: FocusWidgetState, foreground: ColorProvider, accent: ColorProvider) {
+private fun WidgetSummary(
+    state: FocusWidgetState, foreground: ColorProvider, accent: ColorProvider, surface: ColorProvider
+) {
     val context = LocalContext.current
     val duration = PekmenFormatters.formatHumanDuration(context, state.todayFocusSeconds)
-    Text(context.getString(R.string.widget_today, duration), style = TextStyle(color = foreground, fontSize = 13.sp))
-    if (state.goalMinutes > 0) {
-        Text(context.getString(R.string.widget_goal, state.goalMinutes), style = TextStyle(color = foreground))
-        val progress = state.todayFocusSeconds / (state.goalMinutes * 60f)
-        LinearProgressIndicator(progress.coerceIn(0f, 1f), GlanceModifier.fillMaxWidth(), color = accent)
+    val today = if (state.goalMinutes > 0) {
+        context.getString(R.string.widget_progress_summary, duration, state.goalMinutes)
+    } else context.getString(R.string.widget_today, duration)
+    Text(today, style = TextStyle(color = foreground, fontSize = 11.sp), maxLines = 1)
+    val progress = widgetProgress(state.todayFocusSeconds, state.goalMinutes)
+    val track = ColorProvider(accent.getColor(context).copy(alpha = 0.22f).compositeOver(surface.getColor(context)))
+    if (progress > 0f) {
+        LinearProgressIndicator(progress, GlanceModifier.fillMaxWidth(), color = accent, backgroundColor = track)
+    } else if (state.goalMinutes > 0) {
+        Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(track))
     }
 }
 
@@ -122,24 +151,44 @@ private fun WidgetTimer(state: FocusWidgetState, foreground: ColorProvider) {
             setChronometer(R.id.widget_focus_chrono, base, null, true)
             setChronometerCountDown(R.id.widget_focus_chrono, clock.countdown)
         }
-        AndroidRemoteViews(remote)
+        AndroidRemoteViews(remote, modifier = GlanceModifier.fillMaxWidth())
     } else {
         Text(
             PekmenFormatters.formatClock(clock?.seconds ?: 0),
-            style = TextStyle(color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            style = TextStyle(color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         )
     }
+}
+
+internal fun widgetProgress(seconds: Long, goalMinutes: Int): Float =
+    if (goalMinutes <= 0) 0f else (seconds / (goalMinutes * 60f)).coerceIn(0f, 1f)
+
+@Composable
+private fun WidgetControls(
+    state: FocusWidgetState, wide: Boolean, accent: ColorProvider, surface: ColorProvider
+) {
+    val context = LocalContext.current
     val session = state.session?.session
-    if (session?.status == FocusSessionStatus.AWAITING_NEXT_PHASE && session.awaitingNextPhase == null) {
-        Button(context.getString(R.string.widget_open), actionStartActivity<MainActivity>())
-    } else {
-        val control = widgetControl(session?.status)
-        Button(context.getString(control.label), widgetAction(state, control.command))
+    val colors = ButtonDefaults.buttonColors(accent, surface)
+    Row(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (session?.status == FocusSessionStatus.AWAITING_NEXT_PHASE && session.awaitingNextPhase == null) {
+            Button(context.getString(R.string.widget_open), actionStartActivity<MainActivity>(), colors = colors)
+        } else {
+            val control = widgetControl(session?.status)
+            Button(context.getString(control.label), widgetAction(state, control.command), colors = colors)
+        }
+        if (wide && session != null) {
+            Button(
+                context.getString(R.string.widget_finish), widgetAction(state, WidgetCommand.FINISH), colors = colors
+            )
+        }
     }
 }
 
 @Composable
-private fun WidgetDetails(state: FocusWidgetState, foreground: ColorProvider) {
+private fun WidgetDetails(
+    state: FocusWidgetState, foreground: ColorProvider, accent: ColorProvider, surface: ColorProvider
+) {
     val context = LocalContext.current
     state.session?.profile?.let { profile ->
         val name = PekmenFormatters.profileDisplayName(context, profile)
@@ -149,8 +198,8 @@ private fun WidgetDetails(state: FocusWidgetState, foreground: ColorProvider) {
             maxLines = 1
         )
     }
-    state.nextEvent?.let { event ->
-        Row {
+    state.nextEvent?.takeIf { state.session == null && LocalSize.current.height >= 150.dp }?.let { event ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 context.getString(R.string.widget_next_event, event.title),
                 modifier = GlanceModifier.defaultWeight(),
@@ -161,7 +210,7 @@ private fun WidgetDetails(state: FocusWidgetState, foreground: ColorProvider) {
                 val action = if (event.allDay) actionStartWidgetActivity(calendarWidgetIntent(context, state))
                 else widgetAction(state, WidgetCommand.EVENT)
                 val label = if (event.allDay) R.string.widget_choose_duration else R.string.widget_start_event
-                Button(context.getString(label), action)
+                Button(context.getString(label), action, colors = ButtonDefaults.buttonColors(accent, surface))
             }
         }
     }

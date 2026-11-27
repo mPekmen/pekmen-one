@@ -21,6 +21,7 @@ import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.EffectiveDayCalculator
 import net.pekmen.one.core.model.PersonalSetup
+import net.pekmen.one.core.model.PhaseAlertPreference
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 import java.io.IOException
@@ -53,6 +54,27 @@ class UserPreferencesDataStore(
 
     val recoveryRevision: Flow<Long> = dataStore.data.map { it[RECOVERY_REVISION] ?: 0L }
     val recoveryPending: Flow<Boolean> = dataStore.data.map { it[RECOVERY_PENDING] ?: true }
+    val widgetCalendarIds: Flow<Set<String>> = dataStore.data.map { it[WIDGET_CALENDAR_IDS].orEmpty() }
+    val phaseAlerts: Flow<PhaseAlertPreference> = dataStore.data.map {
+        PhaseAlertPreference(it[PHASE_SOUND] ?: true, it[PHASE_VIBRATION] ?: true)
+    }
+
+    suspend fun setPhaseSound(enabled: Boolean) {
+        dataStore.edit { it[PHASE_SOUND] = enabled }
+    }
+
+    suspend fun setPhaseVibration(enabled: Boolean) {
+        dataStore.edit { it[PHASE_VIBRATION] = enabled }
+    }
+
+    suspend fun selectWidgetCalendar(calendarId: Long, enabled: Boolean) {
+        check(account != null)
+        val id = calendarId.toString()
+        dataStore.edit { prefs ->
+            val existing = prefs[WIDGET_CALENDAR_IDS].orEmpty()
+            prefs[WIDGET_CALENDAR_IDS] = if (enabled) existing + id else existing - id
+        }
+    }
 
     suspend fun savePersonalSetup(
         setup: PersonalSetup,
@@ -209,5 +231,8 @@ class UserPreferencesDataStore(
         private val SETUP_COMPLETED = booleanPreferencesKey("setup_completed")
         private val RECOVERY_REVISION = longPreferencesKey("setup_recovery_revision")
         private val RECOVERY_PENDING = booleanPreferencesKey("setup_recovery_pending")
+        private val WIDGET_CALENDAR_IDS = stringSetPreferencesKey("widget_calendar_ids")
+        private val PHASE_SOUND = booleanPreferencesKey("phase_alert_sound")
+        private val PHASE_VIBRATION = booleanPreferencesKey("phase_alert_vibration")
     }
 }
