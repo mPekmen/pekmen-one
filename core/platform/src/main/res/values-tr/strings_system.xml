@@ -20,7 +20,7 @@
     <string name="tile_focus_subtitle_awaiting">Aşama bitti · Sonraki için dokunun</string>
 
     <string name="routine_guide_step_trigger">Samsung Modlar ve Rutinler’de Pekmen One bildirimi alındığında koşulunu seç ve aşağıdaki bir profil kodunu anahtar sözcük olarak kullan.</string>
-    <string name="routine_guide_step_effects">Eylemi açmak için START veya RESUME kodunu kullan. Eylemi kapatan ayrı rutin için PAUSE, BREAK veya END kodunu kullan.</string>
-    <string name="routine_guide_step_shortcut">3. Bir rutinden Pekmen One başlatmak için Uygulamalar &gt; Uygulama aç veya Uygulama eylemi seçip bir Pekmen One kısayolu atayın.</string>
+    <string name="routine_guide_step_effects">Samsung eylemini açmak için START veya RESUME kullanın. Samsung bir kapatma eylemi sunuyorsa PAUSE, BREAK veya END kullanın. Kapatma eylemi yoksa Samsung modunu elle kapatın. Pekmen kendi Rahatsız Etmeyin kuralını ayrıca yönetir.</string>
+    <string name="routine_guide_step_shortcut">Bir rutinden Pekmen One başlatmak için Uygulamalar &gt; Uygulama aç veya Uygulama eylemi seçip bir Pekmen One kısayolu atayın.</string>
     <string name="channel_focus_automation">Odak otomasyonu</string>
 </resources>

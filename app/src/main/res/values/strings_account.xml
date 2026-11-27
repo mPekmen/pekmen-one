@@ -69,6 +69,7 @@
     <string name="phase_alert_vibration">Vibrate</string>
     <string name="phase_alert_exact_help">Turn both off for silent alerts. Exact alarm permission controls transition timing. Android notification settings also apply.</string>
     <string name="phase_alert_system">Android notification settings</string>
+    <string name="setup_permission_status">%1$s · Granted</string>
     <string name="widget_pause">Pause</string>
     <string name="widget_resume">Resume</string>
     <string name="widget_next_phase">Continue</string>

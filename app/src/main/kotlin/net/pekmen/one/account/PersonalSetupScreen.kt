@@ -2,6 +2,7 @@ package net.pekmen.one.account
 
 import android.Manifest
 import android.os.Build
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,10 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import net.pekmen.one.R
 import net.pekmen.one.core.designsystem.format.localizedName
@@ -197,26 +202,29 @@ private fun SetupGoalField(minutes: Int, setMinutes: (Int) -> Unit, label: Int) 
 
 @Composable
 private fun SetupPermissions() {
-    var calendarResult by remember { mutableStateOf<Boolean?>(null) }
-    var notificationsResult by remember { mutableStateOf<Boolean?>(null) }
-    val calendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        calendarResult = it
-    }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notificationsResult = it
-    }
     Message(R.string.setup_permissions)
-    OutlinedButton(onClick = { calendar.launch(Manifest.permission.READ_CALENDAR) }) {
-        Text(stringResource(R.string.setup_calendar))
-    }
-    calendarResult?.let { Message(if (it) R.string.setup_permission_granted else R.string.setup_permission_denied) }
+    SetupPermission(Manifest.permission.READ_CALENDAR, R.string.setup_calendar)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        OutlinedButton(onClick = { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-            Text(stringResource(R.string.setup_notifications))
-        }
-        notificationsResult?.let {
-            Message(if (it) R.string.setup_permission_granted else R.string.setup_permission_denied)
-        }
+        SetupPermission(Manifest.permission.POST_NOTIFICATIONS, R.string.setup_notifications)
+    }
+}
+
+@Composable
+private fun SetupPermission(permission: String, label: Int) {
+    val context = LocalContext.current
+    fun grantedNow() = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    var granted by remember(permission, context) { mutableStateOf(grantedNow()) }
+    var denied by remember(permission) { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = grantedNow() }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        granted = it
+        denied = !it
+    }
+    if (granted) {
+        Text(stringResource(R.string.setup_permission_status, stringResource(label)))
+    } else {
+        OutlinedButton(onClick = { launcher.launch(permission) }) { Text(stringResource(label)) }
+        if (denied) Message(R.string.setup_permission_denied)
     }
 }
 

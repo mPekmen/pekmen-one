@@ -7,6 +7,9 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -21,8 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import net.pekmen.one.core.designsystem.format.localizedName
 import net.pekmen.one.core.model.FocusProfile
@@ -41,6 +46,7 @@ internal fun ZenAndSamsungBridgeCard(
 ) {
     val context = LocalContext.current
     val setupSteps = remember(context) { SamsungRoutineBridgeHelper.oneUiSetupSteps(context) }
+    var guideExpanded by remember { mutableStateOf(false) }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -76,14 +82,19 @@ internal fun ZenAndSamsungBridgeCard(
                 checked = routineKeywordEnabled,
                 onCheckedChange = onToggleRoutineKeyword
             )
-            setupSteps.forEach { step ->
-                Text(
-                    text = step,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (routineKeywordEnabled) {
+                TextButton(onClick = { guideExpanded = !guideExpanded }) {
+                    Text(stringResource(R.string.samsung_routine_guide))
+                }
+                if (guideExpanded) setupSteps.forEachIndexed { index, step ->
+                    Text(
+                        text = stringResource(R.string.samsung_numbered_step, index + 1, step),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                profiles.forEach { RoutineProfileCodes(it) }
             }
-            if (routineKeywordEnabled) profiles.forEach { RoutineProfileCodes(it) }
         }
     }
 }
@@ -98,12 +109,16 @@ private fun RoutineProfileCodes(profile: FocusProfile) {
     if (expanded) {
         RoutineFocusEvent.entries.forEach { event ->
             val code = SamsungRoutineBridgeHelper.keyword(profile, event)
-            TextButton(
-                onClick = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    code, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1
+                )
+                TextButton(onClick = {
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     clipboard?.setPrimaryClip(ClipData.newPlainText(code, code))
-                }
-            ) { Text(code) }
+                }) { Text(stringResource(R.string.samsung_copy_code, event.name.removePrefix("FOCUS_"))) }
+            }
         }
     }
 }

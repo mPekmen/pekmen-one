@@ -69,6 +69,7 @@
     <string name="phase_alert_vibration">Titreşim</string>
     <string name="phase_alert_exact_help">Sessiz bildirim için ikisini de kapatın. Tam zamanlı alarm izni geçiş zamanlamasını belirler. Android bildirim ayarları da geçerlidir.</string>
     <string name="phase_alert_system">Android bildirim ayarları</string>
+    <string name="setup_permission_status">%1$s · İzin verildi</string>
     <string name="widget_pause">Duraklat</string>
     <string name="widget_resume">Devam et</string>
     <string name="widget_next_phase">Sürdür</string>

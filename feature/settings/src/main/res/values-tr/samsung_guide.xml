@@ -1,0 +1,5 @@
+<resources>
+    <string name="samsung_routine_guide">Samsung rutin kurulumu</string>
+    <string name="samsung_numbered_step">%1$d. %2$s</string>
+    <string name="samsung_copy_code">%1$s kodunu kopyala</string>
+</resources>
