@@ -9,6 +9,8 @@ import net.pekmen.one.core.cloud.auth.AuthHttpTransport
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
+import net.pekmen.one.core.model.PortableFocusPreferences
+import net.pekmen.one.core.model.ThemePreference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,6 +59,29 @@ class SupabaseV22TransportTest {
             firstLesson = "Local setup draft label"
         )
         assertNull(client.write("fixture-access", account, 2, setup).getOrThrow())
+    }
+
+    @Test
+    fun portableSettingsUseOnlyTheExplicitCrossDeviceFields() = runTest {
+        val client = SupabaseAccountRecovery(config) { _, url, _, _, body ->
+            assertEquals("/rest/v1/rpc/pekmen_write_account_recovery_v2", url.path)
+            val prefs = requireNotNull(body).getValue("payload").jsonObject.getValue("focus_preferences").jsonObject
+            assertEquals("DARK", prefs.getValue("theme").jsonPrimitive.content)
+            assertEquals(
+                setOf(
+                    "theme", "rolloverHour", "autoStartBreaks", "autoStartNextFocus", "customMinutes", "customBreakEnabled"
+                ),
+                prefs.keys
+            )
+            AuthHttpResponse(200, "[]")
+        }
+        val setup = PersonalSetup(
+            name = "Synthetic user", username = "fixture_user", completed = true,
+            purpose = "Study", categories = setOf("STUDY")
+        )
+        assertNull(client.write(
+            "fixture-access", account, 1, setup, PortableFocusPreferences(theme = ThemePreference.DARK)
+        ).getOrThrow())
     }
 
     @Test

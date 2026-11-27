@@ -3,6 +3,7 @@ package net.pekmen.one.core.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,6 +23,7 @@ import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.EffectiveDayCalculator
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.PhaseAlertPreference
+import net.pekmen.one.core.model.PortableFocusPreferences
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 import java.io.IOException
@@ -54,6 +56,9 @@ class UserPreferencesDataStore(
 
     val recoveryRevision: Flow<Long> = dataStore.data.map { it[RECOVERY_REVISION] ?: 0L }
     val recoveryPending: Flow<Boolean> = dataStore.data.map { it[RECOVERY_PENDING] ?: true }
+    val recoveryGeneration: Flow<Long> = dataStore.data.map { it[RECOVERY_GENERATION] ?: 0L }
+    val lastCloudSync: Flow<Long?> = dataStore.data.map { it[LAST_CLOUD_SYNC] }
+    val portablePreferences: Flow<PortableFocusPreferences> = preferencesSnapshot()
     val widgetCalendarIds: Flow<Set<String>> = dataStore.data.map { it[WIDGET_CALENDAR_IDS].orEmpty() }
     val phaseAlerts: Flow<PhaseAlertPreference> = dataStore.data.map {
         PhaseAlertPreference(it[PHASE_SOUND] ?: true, it[PHASE_VIBRATION] ?: true)
@@ -79,10 +84,14 @@ class UserPreferencesDataStore(
     suspend fun savePersonalSetup(
         setup: PersonalSetup,
         applySelectedProfile: Boolean = false,
-        confirmedRevision: Long? = null
-    ) {
+        confirmedRevision: Long? = null,
+        restoredPreferences: PortableFocusPreferences? = null,
+        expectedGeneration: Long? = null
+    ): Boolean {
         check(account != null) { "Setup requires an account-scoped store" }
+        var applied = false
         dataStore.edit { prefs ->
+            if (expectedGeneration != null && expectedGeneration != (prefs[RECOVERY_GENERATION] ?: 0L)) return@edit
             prefs[SETUP_NAME] = setup.name
             prefs[SETUP_USERNAME] = setup.username
             prefs[SETUP_PURPOSE] = setup.purpose
@@ -98,7 +107,60 @@ class UserPreferencesDataStore(
             prefs[SETUP_COMPLETED] = setup.completed
             if (confirmedRevision != null) prefs[RECOVERY_REVISION] = confirmedRevision
             prefs[RECOVERY_PENDING] = setup.completed && confirmedRevision == null
+            if (setup.completed && confirmedRevision == null) markRecoveryChanged(prefs)
+            restoredPreferences?.let { restored ->
+                prefs[KEY_THEME] = restored.theme.name
+                prefs[KEY_DAY_ROLLOVER_HOUR] = restored.rolloverHour
+                prefs[KEY_AUTO_START_BREAKS] = restored.autoStartBreaks
+                prefs[KEY_AUTO_START_NEXT_FOCUS] = restored.autoStartNextFocus
+                prefs[KEY_DEFAULT_CUSTOM_MINUTES] = restored.customMinutes
+                prefs[KEY_CUSTOM_BREAK] = restored.customBreakEnabled
+            }
             if (applySelectedProfile) prefs[KEY_SELECTED_PROFILE_ID] = setup.profileId
+            applied = true
+        }
+        return applied
+    }
+
+    suspend fun confirmRecoveryWrite(revision: Long, generation: Long) {
+        check(account != null)
+        dataStore.edit { prefs ->
+            prefs[RECOVERY_REVISION] = revision
+            prefs[RECOVERY_PENDING] = generation != (prefs[RECOVERY_GENERATION] ?: 0L)
+        }
+    }
+
+    suspend fun recordSuccessfulCloudSync(wallTime: Long) {
+        check(account != null)
+        dataStore.edit { it[LAST_CLOUD_SYNC] = wallTime }
+    }
+
+    private fun preferencesSnapshot(): Flow<PortableFocusPreferences> = dataStore.data.map { prefs ->
+        PortableFocusPreferences(
+            theme = ThemePreference.entries.firstOrNull { it.name == prefs[KEY_THEME] } ?: ThemePreference.SYSTEM,
+            rolloverHour = (prefs[KEY_DAY_ROLLOVER_HOUR] ?: EffectiveDayCalculator.DEFAULT_ROLLOVER_HOUR)
+                .coerceIn(EffectiveDayCalculator.MIN_ROLLOVER_HOUR, EffectiveDayCalculator.MAX_ROLLOVER_HOUR),
+            autoStartBreaks = prefs[KEY_AUTO_START_BREAKS] ?: false,
+            autoStartNextFocus = prefs[KEY_AUTO_START_NEXT_FOCUS] ?: false,
+            customMinutes = (prefs[KEY_DEFAULT_CUSTOM_MINUTES] ?: DEFAULT_CUSTOM_MINUTES)
+                .coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES),
+            customBreakEnabled = prefs[KEY_CUSTOM_BREAK] ?: false
+        )
+    }
+
+    private fun markRecoveryChanged(prefs: MutablePreferences) {
+        if (account != null && prefs[SETUP_COMPLETED] == true) {
+            prefs[RECOVERY_PENDING] = true
+            prefs[RECOVERY_GENERATION] = (prefs[RECOVERY_GENERATION] ?: 0L) + 1
+        }
+    }
+
+    private suspend fun <T> setPortablePreference(key: Preferences.Key<T>, value: T) {
+        dataStore.edit { prefs ->
+            if (prefs[key] != value) {
+                prefs[key] = value
+                markRecoveryChanged(prefs)
+            }
         }
     }
 
@@ -136,7 +198,7 @@ class UserPreferencesDataStore(
         }
 
     suspend fun setThemePreference(preference: ThemePreference) {
-        dataStore.edit { it[KEY_THEME] = preference.name }
+        setPortablePreference(KEY_THEME, preference.name)
     }
 
     suspend fun setDayRolloverHour(hour: Int) {
@@ -144,7 +206,7 @@ class UserPreferencesDataStore(
             EffectiveDayCalculator.MIN_ROLLOVER_HOUR,
             EffectiveDayCalculator.MAX_ROLLOVER_HOUR
         )
-        dataStore.edit { it[KEY_DAY_ROLLOVER_HOUR] = clamped }
+        setPortablePreference(KEY_DAY_ROLLOVER_HOUR, clamped)
     }
 
     suspend fun setSelectedProfileId(profileId: String?) {
@@ -158,20 +220,20 @@ class UserPreferencesDataStore(
     }
 
     suspend fun setAutoStartBreaks(enabled: Boolean) {
-        dataStore.edit { it[KEY_AUTO_START_BREAKS] = enabled }
+        setPortablePreference(KEY_AUTO_START_BREAKS, enabled)
     }
 
     suspend fun setAutoStartNextFocus(enabled: Boolean) {
-        dataStore.edit { it[KEY_AUTO_START_NEXT_FOCUS] = enabled }
+        setPortablePreference(KEY_AUTO_START_NEXT_FOCUS, enabled)
     }
 
     suspend fun setDefaultCustomMinutes(minutes: Int) {
         val clamped = minutes.coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES)
-        dataStore.edit { it[KEY_DEFAULT_CUSTOM_MINUTES] = clamped }
+        setPortablePreference(KEY_DEFAULT_CUSTOM_MINUTES, clamped)
     }
 
     suspend fun setCustomBreakEnabled(enabled: Boolean) {
-        dataStore.edit { it[KEY_CUSTOM_BREAK] = enabled }
+        setPortablePreference(KEY_CUSTOM_BREAK, enabled)
     }
 
     suspend fun setActiveOwnerUserId(ownerUserId: String?) {
@@ -231,6 +293,8 @@ class UserPreferencesDataStore(
         private val SETUP_COMPLETED = booleanPreferencesKey("setup_completed")
         private val RECOVERY_REVISION = longPreferencesKey("setup_recovery_revision")
         private val RECOVERY_PENDING = booleanPreferencesKey("setup_recovery_pending")
+        private val RECOVERY_GENERATION = longPreferencesKey("setup_recovery_generation")
+        private val LAST_CLOUD_SYNC = longPreferencesKey("last_confirmed_cloud_sync")
         private val WIDGET_CALENDAR_IDS = stringSetPreferencesKey("widget_calendar_ids")
         private val PHASE_SOUND = booleanPreferencesKey("phase_alert_sound")
         private val PHASE_VIBRATION = booleanPreferencesKey("phase_alert_vibration")

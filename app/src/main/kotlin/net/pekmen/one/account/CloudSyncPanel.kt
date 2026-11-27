@@ -41,15 +41,16 @@ internal fun CloudSyncPanel(accounts: PekmenAccounts, account: ActiveAccount) {
     val status by accounts.syncStatus.collectAsStateWithLifecycle()
     val pending by cloud.pending.collectAsStateWithLifecycle(initialValue = null)
     val setupPending by cloud.setupPending.collectAsStateWithLifecycle(initialValue = true)
+    val lastSuccessful by cloud.lastSuccessful.collectAsStateWithLifecycle(initialValue = null)
     val count = pending?.plus(if (setupPending) 1 else 0)
     count?.let { Text(stringResource(R.string.cloud_pending, it)) }
-    status.lastSuccess?.let {
+    lastSuccessful?.let {
         Text(stringResource(R.string.cloud_last_sync, DateFormat.getDateTimeInstance().format(Date(it))))
     }
     val message = when {
         status.running -> R.string.cloud_running
         status.failed -> R.string.cloud_failed
-        status.lastSuccess != null && count == 0 -> R.string.cloud_recoverable
+        lastSuccessful != null && count == 0 -> R.string.cloud_recoverable
         else -> R.string.cloud_unconfirmed
     }
     Text(stringResource(message))

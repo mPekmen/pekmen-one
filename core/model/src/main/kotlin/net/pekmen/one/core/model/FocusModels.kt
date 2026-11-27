@@ -45,6 +45,15 @@ enum class SyncStatus {
 
 data class PhaseAlertPreference(val sound: Boolean = true, val vibration: Boolean = true)
 
+data class PortableFocusPreferences(
+    val theme: ThemePreference = ThemePreference.SYSTEM,
+    val rolloverHour: Int = EffectiveDayCalculator.DEFAULT_ROLLOVER_HOUR,
+    val autoStartBreaks: Boolean = false,
+    val autoStartNextFocus: Boolean = false,
+    val customMinutes: Int = 45,
+    val customBreakEnabled: Boolean = false
+)
+
 data class UserPreferences(
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
     val dayRolloverHour: Int = EffectiveDayCalculator.DEFAULT_ROLLOVER_HOUR,

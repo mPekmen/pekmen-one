@@ -15,7 +15,7 @@ Pekmen One keeps personal data in account-scoped local storage. Cloud networking
 - **Conflict comparator**: `public.should_incoming_mutation_win(...)` enforcing tombstone-first, then `client_updated_at_ms`, then `version`
 - **Private Circles (M6)**: `social_circles`, `social_circle_memberships`, `social_member_summaries` + `public.join_circle_by_invite_code(...)`
 
-The V2.2 migrations run in filename order. They add the recovery manifest, restrict the circle membership RPC, add delta reads and tombstone protection, and enable batched writes through a dedicated non-login role subject to RLS. Migration `20261127000004` needs a migration identity that can create and assign the dedicated role. Verify this on a disposable instance before deployment.
+The V2.2 migrations run in filename order, from `20261127000001` through `20261127000005`. They add the recovery manifest, restrict the circle membership RPC, add delta reads and tombstone protection, enable batched writes through a dedicated non-login role subject to RLS, and add an allowlist of portable focus preferences. Migration `20261127000004` needs a migration identity that can create and assign the dedicated role. Verify this on a disposable instance before deployment.
 
 Enable the Android sync path with `-Ppekmen.syncEnabled=true` after the matching migrations and two-account tests pass in the target test environment. Configure the Supabase origin and publishable key locally.
 
@@ -38,6 +38,6 @@ Run each SQL file in `supabase/tests` with `psql -X -v ON_ERROR_STOP=1` against 
 
 Verify RLS with two separate authenticated test JWTs (`User A` and `User B`):
 1. Confirm `User B` cannot `SELECT`, `INSERT`, `UPDATE`, or `DELETE` any row owned by `User A`.
-2. Confirm `claim_sync_mutation` returns `is_new_mutation = TRUE` once and `FALSE` on duplicate `mutation_id`.
+2. Confirm `pekmen_sync_push_v1` returns `deduplicated = false` on the first mutation and `true` for that owner's retry.
 3. Confirm non-members and opted-out members (`share_enabled = FALSE`) are invisible in `social_member_summaries`.
 4. Never embed any Supabase service-role secret in any Android build or mobile code; mobile clients use only the public `anon` key paired with user-scoped JWTs.

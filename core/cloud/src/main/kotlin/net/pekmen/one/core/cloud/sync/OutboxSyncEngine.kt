@@ -212,7 +212,9 @@ class OutboxSyncEngine(
                             )
                         }
                         val local = recordStore.readLocalConflictState(winner.table, winner.id, ownerUserId)
-                        if (local == null || local.candidate.clientUpdatedAtMs <= item.clientUpdatedAtMs) {
+                        val unchanged = local == null || local.candidate.clientUpdatedAtMs <= item.clientUpdatedAtMs &&
+                            local.candidate.version <= item.payload.sync.version
+                        if (unchanged) {
                             recordStore.insertOrUpdateRemotePayload(winner, ack.serverUpdatedAtMs)
                         }
                     } else {
@@ -220,6 +222,7 @@ class OutboxSyncEngine(
                             tableName = ack.entityTable,
                             entityId = ack.entityId,
                             expectedClientUpdatedAtMs = item.clientUpdatedAtMs,
+                            expectedVersion = item.payload.sync.version,
                             serverUpdatedAtMs = ack.serverUpdatedAtMs,
                             resolvedVersion = ack.resolvedVersion
                         )
@@ -534,6 +537,7 @@ internal class RoomSyncRecordStore(
         tableName: String,
         entityId: String,
         expectedClientUpdatedAtMs: Long,
+        expectedVersion: Long,
         serverUpdatedAtMs: Long,
         resolvedVersion: Long
     ) {
@@ -541,13 +545,14 @@ internal class RoomSyncRecordStore(
         database.openHelper.writableDatabase.execSQL(
             "UPDATE ${table.tableName} " +
                 "SET sync_status = ?, server_updated_at_ms = ?, version = ? " +
-                "WHERE id = ? AND client_updated_at_ms = ?",
+                "WHERE id = ? AND client_updated_at_ms = ? AND version = ?",
             arrayOf<Any>(
                 SyncStatus.SYNCED.name,
                 serverUpdatedAtMs,
                 resolvedVersion,
                 entityId,
-                expectedClientUpdatedAtMs
+                expectedClientUpdatedAtMs,
+                expectedVersion
             )
         )
     }

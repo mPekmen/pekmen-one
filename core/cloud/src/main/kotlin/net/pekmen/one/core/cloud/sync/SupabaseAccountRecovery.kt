@@ -14,9 +14,15 @@ import net.pekmen.one.core.cloud.auth.HttpsAuthTransport
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
+import net.pekmen.one.core.model.PortableFocusPreferences
+import net.pekmen.one.core.model.ThemePreference
 import java.io.IOException
 
-data class AccountRecoverySnapshot(val setup: PersonalSetup, val revision: Long)
+data class AccountRecoverySnapshot(
+    val setup: PersonalSetup,
+    val revision: Long,
+    val preferences: PortableFocusPreferences? = null
+)
 
 class SupabaseAccountRecovery internal constructor(
     private val config: SupabaseAuthConfig,
@@ -38,7 +44,8 @@ class SupabaseAccountRecovery internal constructor(
         accessToken: String,
         account: AccountId,
         expectedRevision: Long,
-        setup: PersonalSetup
+        setup: PersonalSetup,
+        preferences: PortableFocusPreferences? = null
     ): Result<AccountRecoverySnapshot?> {
         val validSetup = setup.completed && setup.hasValidIdentity() && setup.hasValidGoals()
         if (!validSetup || expectedRevision < 0L) {
@@ -52,11 +59,13 @@ class SupabaseAccountRecovery internal constructor(
             dailyGoalMinutes = setup.dailyGoalMinutes,
             weeklyGoalMinutes = setup.weeklyGoalMinutes,
             preferredProfileId = setup.profileId,
-            firstLessonId = setup.firstLessonId
+            firstLessonId = setup.firstLessonId,
+            preferences = preferences?.let(::RecoveryPreferenceFields)
         )
+        val version = if (preferences == null) 1 else 2
         return request(
             method = "POST",
-            path = "/rest/v1/rpc/pekmen_write_account_recovery_v1",
+            path = "/rest/v1/rpc/pekmen_write_account_recovery_v$version",
             accessToken = accessToken,
             account = account,
             body = buildJsonObject {
@@ -108,7 +117,7 @@ class SupabaseAccountRecovery internal constructor(
         )
         require(setup.hasValidIdentity() && setup.hasValidGoals() && setup.purpose.isNotBlank() &&
             setup.categories.isNotEmpty())
-        return AccountRecoverySnapshot(setup, revision)
+        return AccountRecoverySnapshot(setup, revision, fields.preferences?.toDomain())
     }
 
     @Serializable
@@ -120,8 +129,32 @@ class SupabaseAccountRecovery internal constructor(
         @SerialName("daily_goal_minutes") val dailyGoalMinutes: Int,
         @SerialName("weekly_goal_minutes") val weeklyGoalMinutes: Int,
         @SerialName("preferred_profile_id") val preferredProfileId: String,
-        @SerialName("first_lesson_id") val firstLessonId: String? = null
+        @SerialName("first_lesson_id") val firstLessonId: String? = null,
+        @SerialName("focus_preferences") val preferences: RecoveryPreferenceFields? = null
     )
+
+    @Serializable
+    private data class RecoveryPreferenceFields(
+        val theme: String,
+        val rolloverHour: Int,
+        val autoStartBreaks: Boolean,
+        val autoStartNextFocus: Boolean,
+        val customMinutes: Int,
+        val customBreakEnabled: Boolean
+    ) {
+        constructor(prefs: PortableFocusPreferences) : this(
+            prefs.theme.name, prefs.rolloverHour, prefs.autoStartBreaks, prefs.autoStartNextFocus,
+            prefs.customMinutes, prefs.customBreakEnabled
+        )
+
+        fun toDomain(): PortableFocusPreferences {
+            require(rolloverHour in 0..12 && customMinutes in 1..480)
+            return PortableFocusPreferences(
+                ThemePreference.valueOf(theme), rolloverHour, autoStartBreaks, autoStartNextFocus,
+                customMinutes, customBreakEnabled
+            )
+        }
+    }
 
     companion object {
         private val codec = SyncPayloadJson.codec

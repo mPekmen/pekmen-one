@@ -75,6 +75,20 @@ BEGIN
         RAISE EXCEPTION 'RPC accepted an owner override';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
+    payload := payload || '{"focus_preferences":{"theme":"DARK","rolloverHour":5,"autoStartBreaks":true,
+        "autoStartNextFocus":false,"customMinutes":65,"customBreakEnabled":true}}'::jsonb;
+    payload := jsonb_set(payload, '{preferred_profile_id}', '"01900000-0000-7000-8000-000000000001"');
+    IF NOT EXISTS (
+        SELECT FROM public.pekmen_write_account_recovery_v2(2, payload)
+        WHERE revision = 4 AND focus_preferences ->> 'theme' = 'DARK'
+    ) THEN RAISE EXCEPTION 'Portable preferences did not round trip'; END IF;
+    BEGIN
+        PERFORM public.pekmen_write_account_recovery_v2(
+            4, jsonb_set(payload, '{focus_preferences,calendarId}', '123')
+        );
+        RAISE EXCEPTION 'Device-specific data was accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
     DELETE FROM public.pekmen_account_recovery;
     GET DIAGNOSTICS changed = ROW_COUNT;
     IF changed <> 1 THEN RAISE EXCEPTION 'Owner delete did not remove the recovery row'; END IF;

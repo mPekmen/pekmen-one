@@ -24,6 +24,7 @@ internal class PersonalCloudSync(
     )
     val pending = storage.database.syncOutboxDao().observePendingCount(storage.accountId.value)
     val setupPending = storage.preferences.recoveryPending
+    val lastSuccessful = storage.preferences.lastCloudSync
 
     suspend fun recover(session: AuthSessionRecord): PersonalSetup? {
         val snapshot = recovery.read(session.accessToken, storage.accountId).getOrThrow()
@@ -37,7 +38,7 @@ internal class PersonalCloudSync(
             return null
         }
         engine.sync(session).getOrThrow()
-        storage.preferences.savePersonalSetup(snapshot.setup, true, snapshot.revision)
+        storage.preferences.savePersonalSetup(snapshot.setup, true, snapshot.revision, snapshot.preferences)
         return snapshot.setup
     }
 
@@ -45,23 +46,29 @@ internal class PersonalCloudSync(
 
     suspend fun syncSetup(accessToken: String, local: PersonalSetup): PersonalSetup {
         val preferences = storage.preferences
+        val generation = preferences.recoveryGeneration.first()
+        val portable = preferences.portablePreferences.first()
         val snapshot = recovery.read(accessToken, storage.accountId).getOrThrow()
         val revision = preferences.recoveryRevision.first()
         if (!preferences.recoveryPending.first()) {
             checkNotNull(snapshot) { "Cloud recovery snapshot is missing" }
             if (snapshot.revision == revision) return local
-            preferences.savePersonalSetup(
-                snapshot.setup, snapshot.setup.profileId != local.profileId, snapshot.revision
+            val updated = snapshot.setup.copy(firstLesson = local.firstLesson, step = local.step)
+            val applied = preferences.savePersonalSetup(
+                updated, updated.profileId != local.profileId, snapshot.revision,
+                snapshot.preferences, expectedGeneration = generation
             )
-            return snapshot.setup
+            check(applied) { "Local settings changed during recovery" }
+            return updated
         }
-        val equivalent = snapshot != null && portableSetup(local) == portableSetup(snapshot.setup)
+        val equivalent = snapshot != null && portableSetup(local) == portableSetup(snapshot.setup) &&
+            snapshot.preferences == portable
         val confirmed = if (equivalent) snapshot else {
             check((snapshot?.revision ?: 0L) == revision) { "Cloud setup revision has changed" }
-            recovery.write(accessToken, storage.accountId, revision, local).getOrThrow()
+            recovery.write(accessToken, storage.accountId, revision, local, portable).getOrThrow()
         }
         checkNotNull(confirmed) { "Cloud setup write needs reconciliation" }
-        preferences.savePersonalSetup(local, confirmedRevision = confirmed.revision)
+        preferences.confirmRecoveryWrite(confirmed.revision, generation)
         return local
     }
 

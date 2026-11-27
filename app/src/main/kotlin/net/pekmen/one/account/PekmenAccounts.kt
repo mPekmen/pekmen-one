@@ -51,8 +51,7 @@ internal class ActiveAccount(
 
 internal data class PersonalSyncStatus(
     val running: Boolean = false,
-    val failed: Boolean = false,
-    val lastSuccess: Long? = null
+    val failed: Boolean = false
 )
 
 internal class PekmenAccounts(
@@ -225,7 +224,7 @@ internal class PekmenAccounts(
         )
         container.userPreferencesDataStore.savePersonalSetup(pending)
         accessState.value = active.copy(setup = pending)
-        auth().updateProfile(freshAccessToken(), pending.name, pending.username)
+        if (account.cloud == null) auth().updateProfile(freshAccessToken(), pending.name, pending.username)
         lessonId?.let { container.ensureFirstLesson(it, pending.firstLesson, pending.weeklyGoalMinutes) }
         val completed = pending.copy(completed = true)
         container.userPreferencesDataStore.savePersonalSetup(completed, applySelectedProfile = true)
@@ -236,7 +235,7 @@ internal class PekmenAccounts(
         val active = checkAccount(account)
         val updated = active.setup.copy(name = name.trim(), username = username.trim().lowercase())
         require(updated.hasValidIdentity())
-        auth().updateProfile(freshAccessToken(), updated.name, updated.username)
+        if (account.cloud == null) auth().updateProfile(freshAccessToken(), updated.name, updated.username)
         account.container.userPreferencesDataStore.savePersonalSetup(updated)
         accessState.value = active.copy(setup = updated)
     }
@@ -355,7 +354,8 @@ internal class PekmenAccounts(
                 val active = checkAccount(account)
                 val updated = cloud.syncSetup(current.accessToken, active.setup)
                 if (active.setup != updated) accessState.value = active.copy(setup = updated)
-                syncState.value = PersonalSyncStatus(lastSuccess = now())
+                account.container.userPreferencesDataStore.recordSuccessfulCloudSync(now())
+                syncState.value = PersonalSyncStatus()
             }
             Result.success(count)
         } catch (error: CancellationException) {
