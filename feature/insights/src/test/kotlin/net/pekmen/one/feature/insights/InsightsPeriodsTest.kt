@@ -3,6 +3,7 @@ package net.pekmen.one.feature.insights
 import net.pekmen.one.core.data.CompletedSessionItem
 import net.pekmen.one.core.model.BuiltInProfileSlug
 import net.pekmen.one.core.model.BuiltInProfiles
+import net.pekmen.one.core.model.CalendarOccurrence
 import net.pekmen.one.core.model.FocusPhase
 import net.pekmen.one.core.model.FocusSession
 import net.pekmen.one.core.model.FocusSessionMode
@@ -12,6 +13,20 @@ import org.junit.Test
 import java.time.LocalDate
 
 class InsightsPeriodsTest {
+    @Test
+    fun recurringOccurrencesCountTheirPlanOnceAndAllCompletedFocus() {
+        val fixture = row(LocalDate.of(2026, 11, 27))
+        val first = CalendarOccurrence(12, 100, "Synthetic recurring event")
+        val second = first.copy(beginWallMs = 200)
+        val results = calendarComparison(listOf(
+            fixture.copy(session = fixture.session.copy(calendarOccurrence = first, plannedFocusSec = 900)),
+            fixture.copy(session = fixture.session.copy(calendarOccurrence = first, plannedFocusSec = 600)),
+            fixture.copy(session = fixture.session.copy(calendarOccurrence = second, plannedFocusSec = 900)),
+            fixture
+        ))
+        assertEquals(CalendarFocusComparison(1_800, 1_800), results)
+    }
+
     @Test
     fun localPeriodBoundariesOnlyCountSessionsInTheSelectedDates() {
         val today = LocalDate.of(2026, 11, 19)

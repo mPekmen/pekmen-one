@@ -64,7 +64,7 @@ class WideFocusWidget : FocusWidget(wide = true)
 abstract class FocusWidget(private val wide: Boolean) : GlanceAppWidget() {
     override val stateDefinition = null
     override val sizeMode = if (wide) {
-        SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(230.dp, 110.dp), DpSize(230.dp, 150.dp)))
+        SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(230.dp, 125.dp), DpSize(230.dp, 150.dp)))
     } else {
         SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(110.dp, 150.dp)))
     }
@@ -91,7 +91,7 @@ private fun RenderFocusWidget(state: FocusWidgetState?, wide: Boolean) {
     val foreground = widgetColor(context, theme, R.color.widget_foreground, Color(0xFF282040), Color(0xFFF0E9FF))
     val accent = widgetColor(context, theme, R.color.widget_accent, Color(0xFF6743AA), Color(0xFFCAAFFF))
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(background).padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = GlanceModifier.fillMaxSize().background(background).padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -105,7 +105,7 @@ private fun RenderFocusWidget(state: FocusWidgetState?, wide: Boolean) {
             )
             WidgetTimer(state, foreground)
             WidgetSummary(state, foreground, accent, background)
-            if (wide) WidgetDetails(state, foreground, accent, background)
+            if (wide) WidgetDetails(state, foreground)
             WidgetControls(state, wide, accent, background)
         }
     }
@@ -182,13 +182,17 @@ private fun WidgetControls(
                 context.getString(R.string.widget_finish), widgetAction(state, WidgetCommand.FINISH), colors = colors
             )
         }
+        if (wide && session == null) state.nextEvent?.let { event ->
+            val action = if (event.allDay) actionStartWidgetActivity(calendarWidgetIntent(context, state))
+            else widgetAction(state, WidgetCommand.EVENT)
+            val label = if (event.allDay) R.string.widget_choose_duration else R.string.widget_start_event
+            Button(context.getString(label), action, colors = colors)
+        }
     }
 }
 
 @Composable
-private fun WidgetDetails(
-    state: FocusWidgetState, foreground: ColorProvider, accent: ColorProvider, surface: ColorProvider
-) {
+private fun WidgetDetails(state: FocusWidgetState, foreground: ColorProvider) {
     val context = LocalContext.current
     state.session?.profile?.let { profile ->
         val name = PekmenFormatters.profileDisplayName(context, profile)
@@ -198,21 +202,12 @@ private fun WidgetDetails(
             maxLines = 1
         )
     }
-    state.nextEvent?.takeIf { state.session == null && LocalSize.current.height >= 150.dp }?.let { event ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                context.getString(R.string.widget_next_event, event.title),
-                modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(color = foreground),
-                maxLines = 1
-            )
-            if (state.session == null) {
-                val action = if (event.allDay) actionStartWidgetActivity(calendarWidgetIntent(context, state))
-                else widgetAction(state, WidgetCommand.EVENT)
-                val label = if (event.allDay) R.string.widget_choose_duration else R.string.widget_start_event
-                Button(context.getString(label), action, colors = ButtonDefaults.buttonColors(accent, surface))
-            }
-        }
+    state.nextEvent?.takeIf { state.session == null }?.let { event ->
+        Text(
+            context.getString(R.string.widget_next_event, event.title),
+            style = TextStyle(color = foreground, fontSize = 12.sp),
+            maxLines = 1
+        )
     }
 }
 

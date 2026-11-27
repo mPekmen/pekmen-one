@@ -35,8 +35,11 @@ data class InsightsPeriodSummary(
     val completed: Int,
     val categorySeconds: Map<BuiltInProfileSlug, Long>,
     val subjectSeconds: Map<String, Long>,
-    val goalMinutes: Int
+    val goalMinutes: Int,
+    val calendarFocus: CalendarFocusComparison? = null
 )
+
+data class CalendarFocusComparison(val plannedSeconds: Long, val actualSeconds: Long)
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
     InsightsPeriod.DAY -> today
@@ -63,8 +66,19 @@ internal fun periodSummary(
             .mapValues { (_, items) -> items.sumOf { it.session.actualFocusSec } },
         subjectSeconds = sessions.mapNotNull { row -> row.session.subjectId?.let { it to row.session.actualFocusSec } }
             .groupBy({ it.first }, { it.second }).mapValues { (_, durations) -> durations.sum() },
-        goalMinutes = goalMinutes
+        goalMinutes = goalMinutes,
+        calendarFocus = calendarComparison(sessions)
     )
+}
+
+internal fun calendarComparison(rows: List<CompletedSessionItem>): CalendarFocusComparison? {
+    val occurrences = rows.mapNotNull { item ->
+        item.session.calendarOccurrence?.let { (it.eventId to it.beginWallMs) to item.session }
+    }.groupBy({ it.first }, { it.second })
+    if (occurrences.isEmpty()) return null
+    val planned = occurrences.values.sumOf { sessions -> sessions.maxOf { it.plannedFocusSec ?: 0 } }
+    val actual = occurrences.values.sumOf { sessions -> sessions.sumOf { it.actualFocusSec } }
+    return CalendarFocusComparison(planned, actual)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -106,6 +120,13 @@ internal fun InsightsPeriodCard(
             )
             if (summary.goalMinutes > 0) {
                 Text(stringResource(R.string.insights_period_goal, summary.focusSeconds / 60L, summary.goalMinutes))
+            }
+            summary.calendarFocus?.let { calendar ->
+                Text(stringResource(
+                    R.string.insights_calendar_comparison,
+                    PekmenFormatters.formatHumanDuration(context, calendar.plannedSeconds),
+                    PekmenFormatters.formatHumanDuration(context, calendar.actualSeconds)
+                ))
             }
             summary.categorySeconds.entries.sortedByDescending { it.value }.forEach { (category, seconds) ->
                 val name = when (category) {
