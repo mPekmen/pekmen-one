@@ -69,7 +69,8 @@ class SupabaseV22TransportTest {
             assertEquals("DARK", prefs.getValue("theme").jsonPrimitive.content)
             assertEquals(
                 setOf(
-                    "theme", "rolloverHour", "autoStartBreaks", "autoStartNextFocus", "customMinutes", "customBreakEnabled"
+                    "theme", "rolloverHour", "autoStartBreaks", "autoStartNextFocus",
+                    "customMinutes", "customBreakEnabled"
                 ),
                 prefs.keys
             )
