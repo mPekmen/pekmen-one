@@ -81,7 +81,8 @@ fun PlannerScreenRoute(
     modifier: Modifier = Modifier,
     startCalendarFocus: (suspend (CalendarFocusRequest) -> Boolean)? = null,
     calendarEventToChoose: ExternalCalendarItem? = null,
-    onCalendarEventShown: () -> Unit = {}
+    onCalendarEventShown: () -> Unit = {},
+    suggestions: CalendarSuggestionControls? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -150,6 +151,7 @@ fun PlannerScreenRoute(
             onDismissCalendarBanner = viewModel::dismissCalendarBanner,
             onSelectDisplay = viewModel::selectDisplay,
             onMoveWeek = viewModel::moveWeek,
+            suggestions = suggestions,
             onFocusCalendar = startCalendarFocus?.let {
                 { event -> if (event.allDay) durationFor = event else startEvent(event, null) }
             }
@@ -187,7 +189,8 @@ fun PlannerScreen(
     modifier: Modifier = Modifier,
     onSelectDisplay: (PlannerDisplay) -> Unit = {},
     onMoveWeek: (Int) -> Unit = {},
-    onFocusCalendar: ((ExternalCalendarItem) -> Unit)? = null
+    onFocusCalendar: ((ExternalCalendarItem) -> Unit)? = null,
+    suggestions: CalendarSuggestionControls? = null
 ) {
     val subjectById = remember(state.subjects) { state.subjects.associateBy { it.id } }
     var historyStatus by rememberSaveable { mutableStateOf<TaskStatus?>(null) }
@@ -210,7 +213,7 @@ fun PlannerScreen(
             if (state.display == PlannerDisplay.WEEK) {
                 item(key = "week_navigation") { PlannerWeekNavigation(state.week, onMoveWeek) }
                 items(state.week, key = { it.date.toString() }) { day ->
-                    PlannerWeekDayCard(day, onEditTask, state.nowWallMs, state.zoneId, onFocusCalendar)
+                    PlannerWeekDayCard(day, onEditTask, state.nowWallMs, state.zoneId, onFocusCalendar, suggestions)
                 }
                 return@LazyColumn
             }
@@ -241,7 +244,8 @@ fun PlannerScreen(
                 }
                 is CalendarReadResult.Available -> {
                     calendarAgenda(
-                        cal.events, state, showPastEvents, { showPastEvents = !showPastEvents }, onFocusCalendar
+                        cal.events, state, showPastEvents, { showPastEvents = !showPastEvents }, onFocusCalendar,
+                        suggestions
                     )
                 }
             }
@@ -417,7 +421,8 @@ private fun CalendarEmptyCard() {
 internal fun ExternalCalendarCard(
     event: ExternalCalendarItem,
     zoneId: ZoneId,
-    onFocus: ((ExternalCalendarItem) -> Unit)? = null
+    onFocus: ((ExternalCalendarItem) -> Unit)? = null,
+    suggestions: CalendarSuggestionControls? = null
 ) {
     val dateLabel = PekmenFormatters.formatMediumDate(
         Instant.ofEpochMilli(event.beginWallMs).atZone(zoneId).toLocalDate()
@@ -452,6 +457,12 @@ internal fun ExternalCalendarCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (suggestions != null) {
+                    val marked = event.occurrenceKey in suggestions.marked
+                    TextButton(onClick = { suggestions.onChange(event, !marked) }) {
+                        Text(stringResource(if (marked) R.string.planner_unmark_focus else R.string.planner_mark_focus))
+                    }
+                }
             }
             if (onFocus != null) {
                 IconButton(onClick = { onFocus(event) }) {
@@ -462,19 +473,25 @@ internal fun ExternalCalendarCard(
     }
 }
 
+data class CalendarSuggestionControls(
+    val marked: Set<String>,
+    val onChange: (ExternalCalendarItem, Boolean) -> Unit
+)
+
 private fun LazyListScope.calendarAgenda(
     events: List<ExternalCalendarItem>,
     state: PlannerUiState,
     showPast: Boolean,
     togglePast: () -> Unit,
-    onFocus: ((ExternalCalendarItem) -> Unit)?
+    onFocus: ((ExternalCalendarItem) -> Unit)?,
+    suggestions: CalendarSuggestionControls?
 ) {
     item("calendar_header") { SectionTitle(stringResource(R.string.planner_section_calendar)) }
     if (events.isEmpty()) item("calendar_empty") { CalendarEmptyCard() }
     val (past, current) = events.distinctBy { it.eventId to it.beginWallMs }
         .sortedBy { it.beginWallMs }.partition { it.endWallMs <= state.nowWallMs }
     items(current, key = { "calendar_${it.eventId}_${it.beginWallMs}" }) { event ->
-        ExternalCalendarCard(event, state.zoneId, onFocus)
+        ExternalCalendarCard(event, state.zoneId, onFocus, suggestions)
     }
     if (past.isNotEmpty()) {
         item("calendar_past") { PastCalendarToggle(showPast, togglePast) }

@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_focus">Focus</string>
+    <string name="settings_section_device">Device</string>
+    <string name="settings_section_data">Data and privacy</string>
+    <string name="settings_weekday_goals">Goals by day of the week</string>
+    <string name="settings_weekday_goal_default">Days without an override use %1$d minutes.</string>
+    <string name="settings_weekday_goal_minutes">Goal in minutes (0–1440)</string>
+    <string name="settings_weekday_goal_save">Save day</string>
+    <string name="settings_weekday_goal_reset">Use default</string>
+</resources>

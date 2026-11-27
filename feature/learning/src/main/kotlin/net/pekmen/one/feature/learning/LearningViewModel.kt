@@ -39,13 +39,14 @@ data class LearningUiState(
     val subjectProgress: List<SubjectWeeklyProgress> = emptyList(),
     val selectedSubjectId: String? = null,
     val editorModal: LearningEditorModal? = null,
-    val errorMessageRes: Int? = null
+    val errorMessageRes: Int? = null,
+    val skillTopicIds: Set<String> = emptySet()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LearningViewModel(
     private val learningRepository: LearningRepository,
-    preferencesRepository: UserPreferencesRepository,
+    private val preferencesRepository: UserPreferencesRepository,
     private val diagnosticsRepository: SystemDiagnosticsRepository
 ) : ViewModel() {
 
@@ -71,15 +72,17 @@ class LearningViewModel(
         weeklyProgressFlow,
         selectedSubjectId,
         editorModal,
-        errorRes
-    ) { progressList, selectedId, modal, err ->
+        errorRes,
+        preferencesRepository.preferences
+    ) { progressList, selectedId, modal, err, prefs ->
         val resolvedSelected = selectedId?.takeIf { id -> progressList.any { it.subject.id == id } }
             ?: progressList.firstOrNull()?.subject?.id
         LearningUiState(
             subjectProgress = progressList,
             selectedSubjectId = resolvedSelected,
             editorModal = modal,
-            errorMessageRes = err
+            errorMessageRes = err,
+            skillTopicIds = prefs.skillTopicIds
         )
     }.stateIn(
         scope = viewModelScope,
@@ -89,6 +92,17 @@ class LearningViewModel(
 
     fun selectSubject(subjectId: String?) {
         selectedSubjectId.value = subjectId
+    }
+
+    fun markSkillTopic(id: String, enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                preferencesRepository.markSkillTopic(id, enabled)
+                errorRes.value = null
+            } catch (_: IllegalArgumentException) {
+                errorRes.value = R.string.learning_skill_limit
+            }
+        }
     }
 
     fun openCreateSubject() {

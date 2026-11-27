@@ -37,7 +37,9 @@ data class ExternalCalendarItem(
     val calendarDisplayName: String? = null,
     val colorArgb: Int? = null,
     val calendarId: Long? = null
-)
+) {
+    val occurrenceKey: String get() = "${calendarId ?: -1}:$eventId:$beginWallMs"
+}
 
 data class CalendarOccurrence(val eventId: Long, val beginWallMs: Long, val title: String)
 

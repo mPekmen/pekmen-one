@@ -35,6 +35,7 @@ import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
 import net.pekmen.one.core.model.ExternalCalendarItem
+import net.pekmen.one.feature.planner.CalendarSuggestionControls
 import net.pekmen.one.core.model.UserPreferences
 import net.pekmen.one.core.platform.planner.TaskReminderReceiver
 import net.pekmen.one.core.platform.samsung.AppShortcutsPublisher
@@ -80,6 +81,8 @@ class MainActivity : ComponentActivity() {
                             PersonalSetupScreen(accounts, current)
                         } else {
                             val local = current.account.container
+                            val marked by local.userPreferencesDataStore.widgetSuggestions.markedEvents
+                                .collectAsStateWithLifecycle(emptySet())
                             PekmenAppShell(
                                 widthSizeClass = calculateWindowSizeClass(this).widthSizeClass,
                                 sessionRepository = local.sessionRepository,
@@ -97,6 +100,18 @@ class MainActivity : ComponentActivity() {
                                 calendarEventToChoose = pendingCalendar
                                     ?.takeIf { it.first === current.account }?.second,
                                 onCalendarEventShown = { pendingCalendar = null },
+                                calendarSuggestions = CalendarSuggestionControls(marked) { event, enabled ->
+                                    lifecycleScope.launch {
+                                        accounts.withReadyAccount {
+                                            if (it === current.account) {
+                                                local.userPreferencesDataStore.widgetSuggestions.markEvent(
+                                                    event.occurrenceKey, enabled
+                                                )
+                                                (application as PekmenApplication).requestFocusWidgetsUpdate()
+                                            }
+                                        }
+                                    }
+                                },
                                 onCalendarFocus = { request ->
                                     accounts.withReadyAccount {
                                         it === current.account && local.startCalendarFocus(request)

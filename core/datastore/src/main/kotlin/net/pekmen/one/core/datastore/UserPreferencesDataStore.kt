@@ -59,7 +59,44 @@ class UserPreferencesDataStore(
     val recoveryGeneration: Flow<Long> = dataStore.data.map { it[RECOVERY_GENERATION] ?: 0L }
     val lastCloudSync: Flow<Long?> = dataStore.data.map { it[LAST_CLOUD_SYNC] }
     val portablePreferences: Flow<PortableFocusPreferences> = preferencesSnapshot()
-    val widgetCalendarIds: Flow<Set<String>> = dataStore.data.map { it[WIDGET_CALENDAR_IDS].orEmpty() }
+    val widgetSuggestions = WidgetSuggestionPreferences(dataStore, account)
+
+    suspend fun setWeekdayGoal(day: Int, minutes: Int?) {
+        check(account != null)
+        require(day in 1..7 && (minutes == null || minutes in 0..1440))
+        dataStore.edit { prefs ->
+            val existing = decodeWeekdayGoals(prefs[WEEKDAY_GOALS])
+            val next = if (minutes == null) existing - day else existing + (day to minutes)
+            if (next != existing) {
+                prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(next)
+                markRecoveryChanged(prefs)
+            }
+        }
+    }
+
+    suspend fun markSkillTopic(id: String, enabled: Boolean) {
+        check(account != null)
+        dataStore.edit { prefs ->
+            val existing = prefs[SKILL_TOPIC_IDS].orEmpty()
+            val next = if (enabled) existing + id else existing - id
+            require(next.size <= 100) { "Too many tracked skill topics" }
+            if (next != existing) {
+                prefs[SKILL_TOPIC_IDS] = next
+                markRecoveryChanged(prefs)
+            }
+        }
+    }
+
+    suspend fun restoreStudyPreferences(goals: Map<Int, Int>?, skills: Set<String>?) {
+        require(goals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
+        require(skills.orEmpty().size <= 100)
+        if (goals == null && skills == null) return
+        dataStore.edit { prefs ->
+            goals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
+            skills?.let { prefs[SKILL_TOPIC_IDS] = it }
+            markRecoveryChanged(prefs)
+        }
+    }
     val phaseAlerts: Flow<PhaseAlertPreference> = dataStore.data.map {
         PhaseAlertPreference(it[PHASE_SOUND] ?: true, it[PHASE_VIBRATION] ?: true)
     }
@@ -70,15 +107,6 @@ class UserPreferencesDataStore(
 
     suspend fun setPhaseVibration(enabled: Boolean) {
         dataStore.edit { it[PHASE_VIBRATION] = enabled }
-    }
-
-    suspend fun selectWidgetCalendar(calendarId: Long, enabled: Boolean) {
-        check(account != null)
-        val id = calendarId.toString()
-        dataStore.edit { prefs ->
-            val existing = prefs[WIDGET_CALENDAR_IDS].orEmpty()
-            prefs[WIDGET_CALENDAR_IDS] = if (enabled) existing + id else existing - id
-        }
     }
 
     suspend fun savePersonalSetup(
@@ -115,6 +143,8 @@ class UserPreferencesDataStore(
                 prefs[KEY_AUTO_START_NEXT_FOCUS] = restored.autoStartNextFocus
                 prefs[KEY_DEFAULT_CUSTOM_MINUTES] = restored.customMinutes
                 prefs[KEY_CUSTOM_BREAK] = restored.customBreakEnabled
+                prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(restored.weekdayGoals)
+                prefs[SKILL_TOPIC_IDS] = restored.skillTopicIds
             }
             if (applySelectedProfile) prefs[KEY_SELECTED_PROFILE_ID] = setup.profileId
             applied = true
@@ -144,7 +174,9 @@ class UserPreferencesDataStore(
             autoStartNextFocus = prefs[KEY_AUTO_START_NEXT_FOCUS] ?: false,
             customMinutes = (prefs[KEY_DEFAULT_CUSTOM_MINUTES] ?: DEFAULT_CUSTOM_MINUTES)
                 .coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES),
-            customBreakEnabled = prefs[KEY_CUSTOM_BREAK] ?: false
+            customBreakEnabled = prefs[KEY_CUSTOM_BREAK] ?: false,
+            weekdayGoals = decodeWeekdayGoals(prefs[WEEKDAY_GOALS]),
+            skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty()
         )
     }
 
@@ -193,7 +225,9 @@ class UserPreferencesDataStore(
                 customBreakEnabled = prefs[KEY_CUSTOM_BREAK] ?: false,
                 dailyGoalMinutes = prefs[SETUP_DAILY].takeIf { prefs[SETUP_COMPLETED] == true } ?: 0,
                 weeklyGoalMinutes = prefs[SETUP_WEEKLY].takeIf { prefs[SETUP_COMPLETED] == true } ?: 0,
-                preferredProfileIds = prefs[SETUP_CATEGORIES].takeIf { prefs[SETUP_COMPLETED] == true }.orEmpty()
+                preferredProfileIds = prefs[SETUP_CATEGORIES].takeIf { prefs[SETUP_COMPLETED] == true }.orEmpty(),
+                weekdayGoals = decodeWeekdayGoals(prefs[WEEKDAY_GOALS]),
+                skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty()
             )
         }
 
@@ -295,8 +329,19 @@ class UserPreferencesDataStore(
         private val RECOVERY_PENDING = booleanPreferencesKey("setup_recovery_pending")
         private val RECOVERY_GENERATION = longPreferencesKey("setup_recovery_generation")
         private val LAST_CLOUD_SYNC = longPreferencesKey("last_confirmed_cloud_sync")
-        private val WIDGET_CALENDAR_IDS = stringSetPreferencesKey("widget_calendar_ids")
+        private val WEEKDAY_GOALS = stringSetPreferencesKey("weekday_focus_goals")
+        private val SKILL_TOPIC_IDS = stringSetPreferencesKey("skill_topic_ids")
         private val PHASE_SOUND = booleanPreferencesKey("phase_alert_sound")
         private val PHASE_VIBRATION = booleanPreferencesKey("phase_alert_vibration")
     }
 }
+
+private fun decodeWeekdayGoals(entries: Set<String>?): Map<Int, Int> =
+    entries.orEmpty().mapNotNull { entry ->
+        val day = entry.substringBefore(':').toIntOrNull()?.takeIf { it in 1..7 }
+        val goal = entry.substringAfter(':', "").toIntOrNull()?.takeIf { it in 0..1440 }
+        if (day != null && goal != null) day to goal else null
+    }.toMap()
+
+private fun encodeWeekdayGoals(goals: Map<Int, Int>): Set<String> =
+    goals.map { (day, value) -> "$day:$value" }.toSet()

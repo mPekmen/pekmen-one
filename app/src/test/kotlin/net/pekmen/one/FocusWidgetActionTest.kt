@@ -1,15 +1,37 @@
 package net.pekmen.one
 
+import androidx.compose.ui.unit.dp
+
 import net.pekmen.one.core.model.FocusSessionStatus
+import net.pekmen.one.core.model.ExternalCalendarItem
+import net.pekmen.one.widget.isFocusSuggestion
 import net.pekmen.one.widget.WidgetCommand
 import net.pekmen.one.widget.widgetActionMatches
 import net.pekmen.one.widget.widgetProgress
+import net.pekmen.one.widget.widgetRendersWide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusWidgetActionTest {
+    @Test
+    fun manualMarksApplyToOneOccurrenceAndKeepAutomaticExclusions() {
+        val event = ExternalCalendarItem(7, "Synthetic appointment", 1000, 2000, false, calendarId = 5)
+        val repeat = event.copy(beginWallMs = 3000, endWallMs = 4000)
+        assertFalse(isFocusSuggestion(event, setOf("5"), emptySet()))
+        assertTrue(isFocusSuggestion(event, emptySet(), setOf(event.occurrenceKey)))
+        assertFalse(isFocusSuggestion(repeat, emptySet(), setOf(event.occurrenceKey)))
+    }
+
+    @Test
+    fun compactBoundsNeverSelectTheWideVariant() {
+        assertFalse(widgetRendersWide(false, 250.dp))
+        assertFalse(widgetRendersWide(true, 110.dp))
+        assertFalse(widgetRendersWide(true, 229.dp))
+        assertTrue(widgetRendersWide(true, 250.dp))
+    }
+
     @Test
     fun staleWidgetActionCannotControlAnotherSession() {
         assertFalse(widgetActionMatches("old", "new", FocusSessionStatus.RUNNING, WidgetCommand.PAUSE))

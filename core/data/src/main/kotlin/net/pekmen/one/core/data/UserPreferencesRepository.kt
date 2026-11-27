@@ -16,4 +16,6 @@ interface UserPreferencesRepository {
     suspend fun setActiveOwnerUserId(ownerUserId: String?)
     suspend fun setZenIntegrationEnabled(enabled: Boolean)
     suspend fun setRoutineKeywordEnabled(enabled: Boolean)
+    suspend fun markSkillTopic(id: String, enabled: Boolean) = Unit
+    suspend fun setWeekdayGoal(day: Int, minutes: Int?) = Unit
 }

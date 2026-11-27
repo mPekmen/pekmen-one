@@ -1,0 +1,4 @@
+<resources>
+    <string name="insights_skill_title">Skill practice · least practiced first</string>
+    <string name="insights_skill_unpracticed">%1$s · No focus time in this period</string>
+</resources>

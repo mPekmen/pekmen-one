@@ -92,6 +92,7 @@ class BackupPortabilityTest {
             BackupTestFixtures.FixedTimeProvider()
         )
         val fixture = BackupTestFixtures.seedFullV2Fixture(sourceDb, sourceStore, ownerUserId = "owner-uuid-1")
+        sourceStore.restoreStudyPreferences(mapOf(1 to 420, 7 to 0), setOf(fixture.topicId))
         val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
         val calendarBegin = BackupTestFixtures.BASE_WALL_MS
         sourceDb.portabilityDao().upsertSessions(listOf(stored.copy(
@@ -127,6 +128,9 @@ class BackupPortabilityTest {
         assertEquals(1, report.tasksRestored)
 
         BackupTestFixtures.assertFullFixturePreserved(targetDb, targetStore, fixture, ownerUserId = "owner-uuid-1")
+        val restoredPrefs = targetStore.preferences.first()
+        assertEquals(mapOf(1 to 420, 7 to 0), restoredPrefs.weekdayGoals)
+        assertEquals(setOf(fixture.topicId), restoredPrefs.skillTopicIds)
         val restored = targetDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
         assertEquals(38L, restored.calendarEventId)
         assertEquals(calendarBegin, restored.calendarBeginWallMs)

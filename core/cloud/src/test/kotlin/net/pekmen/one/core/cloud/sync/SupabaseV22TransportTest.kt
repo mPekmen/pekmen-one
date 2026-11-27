@@ -18,6 +18,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SupabaseV22TransportTest {
+    @Test
+    fun schemaCapabilityRejectsOlderOrMalformedExternalResponses() = runTest {
+        val ready = SupabaseSyncRemoteGateway(config) { method, url, _, _, body ->
+            assertEquals("POST", method)
+            assertEquals("/rest/v1/rpc/pekmen_sync_capabilities_v1", url.path)
+            assertEquals(emptySet<String>(), body?.keys)
+            AuthHttpResponse(200, """{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":2}""")
+        }
+        assertTrue(ready.checkCompatibility("fixture-access").isSuccess)
+        val older = SupabaseSyncRemoteGateway(config, transportWith(AuthHttpResponse(
+            200, """{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":1}"""
+        )))
+        assertTrue(older.checkCompatibility("fixture-access").isFailure)
+    }
+
     private val config = requireNotNull(
         SupabaseAuthConfig.parse("https://project.example.test", "sb_publishable_test", "")
     )
@@ -70,7 +85,7 @@ class SupabaseV22TransportTest {
             assertEquals(
                 setOf(
                     "theme", "rolloverHour", "autoStartBreaks", "autoStartNextFocus",
-                    "customMinutes", "customBreakEnabled"
+                    "customMinutes", "customBreakEnabled", "weekdayGoals", "skillTopicIds"
                 ),
                 prefs.keys
             )

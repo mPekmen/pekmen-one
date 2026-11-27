@@ -36,10 +36,12 @@ data class InsightsPeriodSummary(
     val categorySeconds: Map<BuiltInProfileSlug, Long>,
     val subjectSeconds: Map<String, Long>,
     val goalMinutes: Int,
-    val calendarFocus: CalendarFocusComparison? = null
+    val calendarFocus: CalendarFocusComparison? = null,
+    val skills: List<SkillPractice> = emptyList()
 )
 
 data class CalendarFocusComparison(val plannedSeconds: Long, val actualSeconds: Long)
+data class SkillPractice(val id: String, val title: String, val focusSeconds: Long)
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
     InsightsPeriod.DAY -> today
@@ -52,7 +54,8 @@ internal fun periodSummary(
     start: LocalDate,
     end: LocalDate,
     rows: List<CompletedSessionItem>,
-    goalMinutes: Int
+    goalMinutes: Int,
+    skills: Map<String, String> = emptyMap()
 ): InsightsPeriodSummary {
     val sessions = rows.filter { it.session.effectiveDayDate in start..end }
     return InsightsPeriodSummary(
@@ -67,8 +70,16 @@ internal fun periodSummary(
         subjectSeconds = sessions.mapNotNull { row -> row.session.subjectId?.let { it to row.session.actualFocusSec } }
             .groupBy({ it.first }, { it.second }).mapValues { (_, durations) -> durations.sum() },
         goalMinutes = goalMinutes,
-        calendarFocus = calendarComparison(sessions)
+        calendarFocus = calendarComparison(sessions),
+        skills = skillPractice(sessions, skills)
     )
+}
+
+internal fun skillPractice(rows: List<CompletedSessionItem>, skills: Map<String, String>): List<SkillPractice> {
+    val totals = rows.mapNotNull { row -> row.session.topicId?.let { it to row.session.actualFocusSec } }
+        .groupBy({ it.first }, { it.second }).mapValues { (_, seconds) -> seconds.sum() }
+    return skills.map { (id, title) -> SkillPractice(id, title, totals[id] ?: 0L) }
+        .sortedWith(compareBy(SkillPractice::focusSeconds, SkillPractice::title, SkillPractice::id))
 }
 
 internal fun calendarComparison(rows: List<CompletedSessionItem>): CalendarFocusComparison? {
@@ -128,6 +139,7 @@ internal fun InsightsPeriodCard(
                     PekmenFormatters.formatHumanDuration(context, calendar.actualSeconds)
                 ))
             }
+            SkillPracticeRows(summary.skills)
             summary.categorySeconds.entries.sortedByDescending { it.value }.forEach { (category, seconds) ->
                 val name = when (category) {
                     BuiltInProfileSlug.STUDY -> R.string.insights_category_study
@@ -142,6 +154,16 @@ internal fun InsightsPeriodCard(
                 subjectNames[subjectId]?.let { name -> PeriodValue(name, seconds) }
             }
         }
+    }
+}
+
+@Composable
+private fun SkillPracticeRows(skills: List<SkillPractice>) {
+    if (skills.isEmpty()) return
+    Text(stringResource(R.string.insights_skill_title), style = MaterialTheme.typography.titleMedium)
+    skills.forEach { skill ->
+        if (skill.focusSeconds == 0L) Text(stringResource(R.string.insights_skill_unpracticed, skill.title))
+        else PeriodValue(skill.title, skill.focusSeconds)
     }
 }
 

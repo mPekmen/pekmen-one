@@ -51,7 +51,9 @@ data class PortableFocusPreferences(
     val autoStartBreaks: Boolean = false,
     val autoStartNextFocus: Boolean = false,
     val customMinutes: Int = 45,
-    val customBreakEnabled: Boolean = false
+    val customBreakEnabled: Boolean = false,
+    val weekdayGoals: Map<Int, Int> = emptyMap(),
+    val skillTopicIds: Set<String> = emptySet()
 )
 
 data class UserPreferences(
@@ -67,8 +69,12 @@ data class UserPreferences(
     val customBreakEnabled: Boolean = false,
     val dailyGoalMinutes: Int = 0,
     val weeklyGoalMinutes: Int = 0,
-    val preferredProfileIds: Set<String> = emptySet()
-)
+    val preferredProfileIds: Set<String> = emptySet(),
+    val weekdayGoals: Map<Int, Int> = emptyMap(),
+    val skillTopicIds: Set<String> = emptySet()
+) {
+    fun dailyGoalFor(day: java.time.DayOfWeek): Int = weekdayGoals[day.value] ?: dailyGoalMinutes
+}
 
 data class FocusProfile(
     val id: String,

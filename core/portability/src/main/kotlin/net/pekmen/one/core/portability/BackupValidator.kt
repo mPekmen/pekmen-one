@@ -194,6 +194,9 @@ internal object BackupValidator {
                 boundsError("dayRolloverHour out of bounds: ${prefs.dayRolloverHour}")
             prefs.defaultCustomMinutes !in customRange ->
                 boundsError("defaultCustomMinutes out of bounds: ${prefs.defaultCustomMinutes}")
+            prefs.weekdayGoals.orEmpty().any { (day, minutes) -> day !in 1..7 || minutes !in 0..1440 } ->
+                boundsError("Invalid weekday focus goal")
+            prefs.skillTopicIds.orEmpty().size > 100 -> boundsError("Too many tracked skill topics")
             else -> null
         }
     }
@@ -376,6 +379,9 @@ internal object BackupValidator {
         val selectedProfileId = archive.preferences?.selectedProfileId
         if (selectedProfileId != null && selectedProfileId !in profileIds) {
             return fkError("preferences.selectedProfileId=$selectedProfileId missing from profiles")
+        }
+        if (archive.preferences?.skillTopicIds.orEmpty().any { it !in topicIds }) {
+            return fkError("A tracked skill is missing from topics")
         }
         return validateLearningForeignKeys(archive, subjectIds, bookIds)
             ?: validateSessionAndTaskForeignKeys(

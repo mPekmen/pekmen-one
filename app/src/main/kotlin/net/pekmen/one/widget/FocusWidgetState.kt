@@ -44,7 +44,7 @@ internal suspend fun PekmenApplication.readFocusWidget(wide: Boolean): FocusWidg
             ownerId = account.id.value,
             theme = prefs.themePreference,
             todayFocusSeconds = summary.netFocusSeconds,
-            goalMinutes = prefs.dailyGoalMinutes,
+            goalMinutes = prefs.dailyGoalFor(day.dayOfWeek),
             session = active,
             clock = active?.let { widgetClock(it, diagnostics) },
             subject = subject,
@@ -55,14 +55,17 @@ internal suspend fun PekmenApplication.readFocusWidget(wide: Boolean): FocusWidg
 
 internal suspend fun AppContainer.widgetCalendarEvents(now: Long): List<ExternalCalendarItem> =
     withContext(Dispatchers.IO) {
-        val selected = userPreferencesDataStore.widgetCalendarIds.first()
-        if (selected.isEmpty()) return@withContext emptyList()
-        availableFocusCalendarEvents(now).filter { event ->
-            event.calendarId?.toString() in selected && event.title.lowercase().let { title ->
-                excludedSuggestionWords.none(title::contains)
-            }
-        }
+        val selected = userPreferencesDataStore.widgetSuggestions.calendarIds.first()
+        val marked = userPreferencesDataStore.widgetSuggestions.markedEvents.first()
+        if (selected.isEmpty() && marked.isEmpty()) return@withContext emptyList()
+        availableFocusCalendarEvents(now).filter { isFocusSuggestion(it, selected, marked) }
     }
+
+internal fun isFocusSuggestion(event: ExternalCalendarItem, selected: Set<String>, marked: Set<String>): Boolean {
+    if (event.occurrenceKey in marked) return true
+    val title = event.title.lowercase()
+    return event.calendarId?.toString() in selected && excludedSuggestionWords.none(title::contains)
+}
 
 internal suspend fun AppContainer.availableFocusCalendarEvents(now: Long): List<ExternalCalendarItem> =
     withContext(Dispatchers.IO) {

@@ -47,7 +47,7 @@ class BackupPortabilityServiceImpl(
             schemaVersion = PekmenBackupArchive.CURRENT_SCHEMA_VERSION,
             exportedAtWallMs = timeProvider.wallTimeMs(),
             appVersion = PekmenBackupArchive.CURRENT_APP_VERSION,
-            preferences = prefs.toBackupPreferences(profileIds),
+            preferences = prefs.toBackupPreferences(profileIds, topicIds),
             profiles = data.profiles.map { it.toBackup() },
             subjects = data.subjects.map { it.toBackup() },
             books = data.books.map { it.toBackup() },
@@ -204,6 +204,7 @@ class BackupPortabilityServiceImpl(
         preferencesDataStore.setDefaultCustomMinutes(prefs.defaultCustomMinutes)
         preferencesDataStore.setZenIntegrationEnabled(prefs.zenIntegrationEnabled)
         preferencesDataStore.setRoutineKeywordEnabled(prefs.routineKeywordEnabled)
+        preferencesDataStore.restoreStudyPreferences(prefs.weekdayGoals, prefs.skillTopicIds)
     }
 
     private suspend fun applyUserPreferences(prefs: UserPreferences) {
@@ -215,6 +216,7 @@ class BackupPortabilityServiceImpl(
         preferencesDataStore.setDefaultCustomMinutes(prefs.defaultCustomMinutes)
         preferencesDataStore.setZenIntegrationEnabled(prefs.zenIntegrationEnabled)
         preferencesDataStore.setRoutineKeywordEnabled(prefs.routineKeywordEnabled)
+        preferencesDataStore.restoreStudyPreferences(prefs.weekdayGoals, prefs.skillTopicIds)
     }
 
     private suspend inline fun <T> runSuspendCatching(crossinline block: suspend () -> T): Result<T> {
@@ -246,7 +248,9 @@ class BackupPortabilityServiceImpl(
     )
 }
 
-private fun UserPreferences.toBackupPreferences(exportedProfileIds: Set<String>): BackupPreferences {
+private fun UserPreferences.toBackupPreferences(
+    exportedProfileIds: Set<String>, exportedTopicIds: Set<String>
+): BackupPreferences {
     return BackupPreferences(
         themePreference = themePreference.name,
         dayRolloverHour = dayRolloverHour,
@@ -255,7 +259,9 @@ private fun UserPreferences.toBackupPreferences(exportedProfileIds: Set<String>)
         autoStartNextFocus = autoStartNextFocus,
         defaultCustomMinutes = defaultCustomMinutes,
         zenIntegrationEnabled = zenIntegrationEnabled,
-        routineKeywordEnabled = routineKeywordEnabled
+        routineKeywordEnabled = routineKeywordEnabled,
+        weekdayGoals = weekdayGoals,
+        skillTopicIds = skillTopicIds.intersect(exportedTopicIds)
     )
 }
 

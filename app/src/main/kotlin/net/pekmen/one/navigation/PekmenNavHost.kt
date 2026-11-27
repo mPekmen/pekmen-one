@@ -43,6 +43,7 @@ import net.pekmen.one.feature.circles.CirclesRoute
 import net.pekmen.one.feature.circles.CirclesTabRoute
 import net.pekmen.one.feature.circles.CirclesViewModel
 import net.pekmen.one.feature.focus.FocusRoute
+import net.pekmen.one.feature.planner.CalendarSuggestionControls
 import net.pekmen.one.feature.focus.FocusViewModel
 import net.pekmen.one.feature.insights.InsightsRoute
 import net.pekmen.one.feature.insights.InsightsViewModel
@@ -74,7 +75,8 @@ fun PekmenAppShell(
     onTaskOpened: () -> Unit = {},
     onCalendarFocus: (suspend (CalendarFocusRequest) -> Boolean)? = null,
     calendarEventToChoose: ExternalCalendarItem? = null,
-    onCalendarEventShown: () -> Unit = {}
+    onCalendarEventShown: () -> Unit = {},
+    calendarSuggestions: CalendarSuggestionControls? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -174,6 +176,7 @@ fun PekmenAppShell(
                         viewModel = vm,
                         calendarEventToChoose = calendarEventToChoose,
                         onCalendarEventShown = onCalendarEventShown,
+                        suggestions = calendarSuggestions,
                         startCalendarFocus = onCalendarFocus?.let { start ->
                             { request ->
                                 start(request).also { if (it) navigateToTopLevel(FocusRoute) }

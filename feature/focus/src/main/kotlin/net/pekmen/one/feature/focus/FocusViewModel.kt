@@ -443,7 +443,7 @@ class FocusViewModel(
             selectedMode = mode,
             customMinutes = bundle.prefs.defaultCustomMinutes,
             customBreakEnabled = bundle.prefs.customBreakEnabled,
-            dailyGoalMinutes = bundle.prefs.dailyGoalMinutes,
+            dailyGoalMinutes = bundle.prefs.dailyGoalFor(bundle.todaySummary.date.dayOfWeek),
             activeSnapshot = active,
             clock = clock,
             todaySummary = bundle.todaySummary,

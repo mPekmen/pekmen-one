@@ -1,0 +1,4 @@
+<resources>
+    <string name="planner_mark_focus">Suggest for focus</string>
+    <string name="planner_unmark_focus">Remove focus suggestion</string>
+</resources>

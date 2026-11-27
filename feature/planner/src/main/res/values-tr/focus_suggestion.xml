@@ -1,0 +1,4 @@
+<resources>
+    <string name="planner_mark_focus">Odak için öner</string>
+    <string name="planner_unmark_focus">Odak önerisini kaldır</string>
+</resources>

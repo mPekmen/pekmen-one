@@ -1,7 +1,6 @@
 package net.pekmen.one.account
 
 import kotlinx.coroutines.flow.first
-import net.pekmen.one.core.cloud.DefaultCloudRlsGateProvider
 import net.pekmen.one.core.cloud.auth.AuthSessionRecord
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
 import net.pekmen.one.core.cloud.sync.OutboxSyncEngine
@@ -20,13 +19,16 @@ internal class PersonalCloudSync(
     private val remote = SupabaseSyncRemoteGateway(config)
     private val recovery = SupabaseAccountRecovery(config)
     private val engine = OutboxSyncEngine(
-        storage.database, remote, DefaultCloudRlsGateProvider(true, true, true), timeProvider
+        database = storage.database, remoteGateway = remote, rlsGateProvider = null,
+        timeProvider = timeProvider, pullPageSize = 20,
+        checkCompatibility = { remote.checkCompatibility(it.accessToken) }
     )
     val pending = storage.database.syncOutboxDao().observePendingCount(storage.accountId.value)
     val setupPending = storage.preferences.recoveryPending
     val lastSuccessful = storage.preferences.lastCloudSync
 
     suspend fun recover(session: AuthSessionRecord): PersonalSetup? {
+        remote.checkCompatibility(session.accessToken).getOrThrow()
         val snapshot = recovery.read(session.accessToken, storage.accountId).getOrThrow()
         if (snapshot == null) {
             // A missing manifest cannot authorize a fresh setup when history already exists.

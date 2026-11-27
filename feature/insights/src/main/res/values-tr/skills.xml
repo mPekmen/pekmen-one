@@ -1,0 +1,4 @@
+<resources>
+    <string name="insights_skill_title">Beceri çalışması · en az çalışılandan başlayarak</string>
+    <string name="insights_skill_unpracticed">%1$s · Bu dönemde odak süresi yok</string>
+</resources>

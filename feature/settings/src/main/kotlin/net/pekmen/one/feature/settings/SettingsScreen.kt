@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -91,6 +95,7 @@ fun SettingsRoute(
         state = state,
         onSelectTheme = viewModel::setThemePreference,
         onChangeRolloverHour = viewModel::setDayRolloverHour,
+        onWeekdayGoal = viewModel::setWeekdayGoal,
         onToggleAutoBreaks = viewModel::setAutoStartBreaks,
         onToggleAutoNextFocus = viewModel::setAutoStartNextFocus,
         onToggleZenIntegration = viewModel::setZenIntegrationEnabled,
@@ -130,9 +135,11 @@ fun SettingsScreen(
     onCloudAction: (CloudAccountAction) -> Unit = {},
     onManageAccount: (() -> Unit)? = null,
     onChangeProfileArchive: (FocusProfile, Boolean) -> Unit = { _, _ -> },
-    onDeleteArchivedProfile: (FocusProfile) -> Unit = {}
+    onDeleteArchivedProfile: (FocusProfile) -> Unit = {},
+    onWeekdayGoal: (Int, Int?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    var section by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -150,7 +157,19 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            if (onManageAccount != null) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(SettingsSection.entries) { option ->
+                        FilterChip(
+                            selected = section == option,
+                            onClick = { section = option },
+                            label = { Text(stringResource(option.label)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+            }
+            if (section == SettingsSection.ACCOUNT && onManageAccount != null) {
                 item {
                     FilledTonalButton(onClick = onManageAccount, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.settings_manage_account))
@@ -158,14 +177,14 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            if (section == SettingsSection.APPEARANCE) item {
                 AppearanceCard(
                     selectedTheme = state.preferences.themePreference,
                     onSelectTheme = onSelectTheme
                 )
             }
 
-            item {
+            if (section == SettingsSection.FOCUS) item {
                 FocusRhythmCard(
                     rolloverHour = state.preferences.dayRolloverHour,
                     autoStartBreaks = state.preferences.autoStartBreaks,
@@ -176,7 +195,10 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            if (section == SettingsSection.FOCUS) item {
+                WeekdayGoalsCard(state.preferences, onWeekdayGoal)
+            }
+            if (section == SettingsSection.FOCUS) item {
                 FocusProfilesCard(
                     profiles = state.profiles,
                     onEditProfile = onEditProfile,
@@ -187,7 +209,7 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            if (section == SettingsSection.DEVICE) item {
                 ZenAndSamsungBridgeCard(
                     zenIntegrationEnabled = state.preferences.zenIntegrationEnabled,
                     routineKeywordEnabled = state.preferences.routineKeywordEnabled,
@@ -199,7 +221,7 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            if (section == SettingsSection.DEVICE) item {
                 SystemDiagnosticsCard(
                     diagnostics = state.diagnostics,
                     onOpenNotificationsSettings = { openNotificationSettings(context) },
@@ -207,7 +229,7 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            if (section == SettingsSection.DATA) item {
                 PortabilitySection(
                     state = state.portability,
                     onExportBackupJson = onExportBackupJson,
@@ -216,7 +238,7 @@ fun SettingsScreen(
                 )
             }
 
-            if (state.cloud.isAvailable) {
+            if (section == SettingsSection.ACCOUNT && state.cloud.isAvailable) {
                 item {
                     AccountSyncSection(
                         state = state.cloud,
@@ -225,7 +247,7 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            if (section == SettingsSection.DATA) item {
                 PrivacyCard()
             }
         }
@@ -244,6 +266,14 @@ fun SettingsScreen(
                 ?.let { profile -> { onChangeProfileArchive(profile, true) } }
         )
     }
+}
+
+private enum class SettingsSection(val label: Int) {
+    ACCOUNT(R.string.settings_section_account),
+    APPEARANCE(R.string.settings_section_appearance),
+    FOCUS(R.string.settings_section_focus),
+    DEVICE(R.string.settings_section_device),
+    DATA(R.string.settings_section_data)
 }
 
 @Composable

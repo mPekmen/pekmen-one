@@ -50,4 +50,8 @@ class UserPreferencesRepositoryImpl(
     override suspend fun setRoutineKeywordEnabled(enabled: Boolean) {
         dataStore.setRoutineKeywordEnabled(enabled)
     }
+
+    override suspend fun markSkillTopic(id: String, enabled: Boolean) = dataStore.markSkillTopic(id, enabled)
+
+    override suspend fun setWeekdayGoal(day: Int, minutes: Int?) = dataStore.setWeekdayGoal(day, minutes)
 }

@@ -306,7 +306,9 @@ fun TopicEditorSheet(
         parentTopicId: String?
     ) -> Unit,
     onDelete: (String) -> Unit,
-    onViewHistory: (LearningTopic) -> Unit
+    onViewHistory: (LearningTopic) -> Unit,
+    isSkill: Boolean = false,
+    onMarkSkill: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     var selectedBookId by remember(existing?.id) { mutableStateOf(existing?.bookId) }
@@ -405,6 +407,10 @@ fun TopicEditorSheet(
             }
 
             if (existing != null) {
+                FilterChip(
+                    selected = isSkill, onClick = { onMarkSkill(existing.id, !isSkill) },
+                    label = { Text(stringResource(R.string.learning_track_as_skill)) }
+                )
                 TextButton(onClick = { onViewHistory(existing) }) {
                     Text(stringResource(R.string.learning_topic_history))
                 }

@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_section_account">Hesap</string>
+    <string name="settings_section_appearance">Görünüm</string>
+    <string name="settings_section_focus">Odak</string>
+    <string name="settings_section_device">Cihaz</string>
+    <string name="settings_section_data">Veri ve gizlilik</string>
+    <string name="settings_weekday_goals">Haftanın günlerine göre hedefler</string>
+    <string name="settings_weekday_goal_default">Özel hedefi olmayan günlerde %1$d dakika kullanılır.</string>
+    <string name="settings_weekday_goal_minutes">Dakika olarak hedef (0–1440)</string>
+    <string name="settings_weekday_goal_save">Günü kaydet</string>
+    <string name="settings_weekday_goal_reset">Varsayılanı kullan</string>
+</resources>

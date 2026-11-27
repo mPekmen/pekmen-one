@@ -28,7 +28,9 @@ data class BackupPreferences(
     val autoStartNextFocus: Boolean = false,
     val defaultCustomMinutes: Int = 45,
     val zenIntegrationEnabled: Boolean = false,
-    val routineKeywordEnabled: Boolean = false
+    val routineKeywordEnabled: Boolean = false,
+    val weekdayGoals: Map<Int, Int>? = null,
+    val skillTopicIds: Set<String>? = null
 )
 
 @Serializable

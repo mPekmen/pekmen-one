@@ -15,11 +15,30 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.DayOfWeek
 
 class UserPreferencesDataStoreTest {
 
     @get:Rule
     val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `weekday override preserves fallback and weekly goal`() = runTest {
+        val file = File(tempFolder.newFolder(), "weekday.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = UserPreferencesDataStore(
+            store, AccountId.parse("10000000-0000-4000-8000-000000000001")
+        )
+        repo.savePersonalSetup(PersonalSetup(completed = true, dailyGoalMinutes = 420, weeklyGoalMinutes = 2520))
+        repo.setWeekdayGoal(DayOfWeek.MONDAY.value, 0)
+        val prefs = repo.preferences.first()
+        assertEquals(0, prefs.dailyGoalFor(DayOfWeek.MONDAY))
+        assertEquals(420, prefs.dailyGoalFor(DayOfWeek.TUESDAY))
+        assertEquals(2520, prefs.weeklyGoalMinutes)
+        assertEquals(mapOf(1 to 0), repo.portablePreferences.first().weekdayGoals)
+        repo.setWeekdayGoal(DayOfWeek.MONDAY.value, null)
+        assertEquals(420, repo.preferences.first().dailyGoalFor(DayOfWeek.MONDAY))
+    }
 
     @Test
     fun `updates theme rollover hour and profile selection persistently`() = runTest {

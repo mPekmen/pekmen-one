@@ -1,0 +1,4 @@
+<resources>
+    <string name="learning_track_as_skill">Track this topic as a skill</string>
+    <string name="learning_skill_limit">You can track up to 100 skill topics.</string>
+</resources>

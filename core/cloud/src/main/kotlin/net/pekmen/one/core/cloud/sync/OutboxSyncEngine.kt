@@ -47,12 +47,16 @@ private data class SyncRuntimeSnapshot(
 class OutboxSyncEngine(
     private val database: PekmenDatabase,
     private val remoteGateway: SyncRemoteGateway,
-    private val rlsGateProvider: CloudRlsGateProvider,
+    private val rlsGateProvider: CloudRlsGateProvider?,
     private val timeProvider: TimeProvider,
     private val pushBatchSize: Int = DEFAULT_PUSH_BATCH_SIZE,
     private val pullPageSize: Int = DEFAULT_PULL_PAGE_SIZE,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val checkCompatibility: (suspend (AuthSessionRecord) -> Result<Unit>)? = null
 ) {
+    init {
+        require((rlsGateProvider == null) != (checkCompatibility == null))
+    }
     private val syncOutboxDao = database.syncOutboxDao()
     private val recordStore = RoomSyncRecordStore(database)
     private val syncMutex = Mutex()
@@ -64,10 +68,10 @@ class OutboxSyncEngine(
             syncOutboxDao.observeOutbox(),
             runtimeStatus
         ) { account, outboxRows, runtime ->
-            val gateStatus = rlsGateProvider.currentGateStatus()
+            val expresslyVerified = rlsGateProvider?.currentGateStatus()?.isLiveCloudEnabled == true
             val ownerId = (account as? AccountState.SignedIn)?.userId
             val pendingCount = outboxRows.count { it.ownerUserId == ownerId }
-            val phase = resolveSyncPhase(account, gateStatus.isLiveCloudEnabled, runtime)
+            val phase = resolveSyncPhase(account, expresslyVerified, runtime)
             SyncStateSummary(
                 phase = phase,
                 pendingMutationCount = pendingCount,
@@ -113,11 +117,12 @@ class OutboxSyncEngine(
     }
 
     suspend fun sync(session: AuthSessionRecord): Result<Int> = withContext(ioDispatcher) {
-        val gate = rlsGateProvider.currentGateStatus()
-        if (!gate.isLiveCloudEnabled) {
+        val gate = rlsGateProvider?.currentGateStatus()
+        if (gate != null && !gate.isLiveCloudEnabled) {
             return@withContext Result.failure(CloudRlsGatedException(gate))
         }
         syncMutex.withLock {
+            checkCompatibility?.invoke(session)?.onFailure { return@withLock Result.failure(it) }
             runtimeStatus.value = runtimeStatus.value.copy(isSyncing = true, lastError = null)
             val pushResult = pushAllPending(session)
             val pushedCount = pushResult.getOrElse { err ->

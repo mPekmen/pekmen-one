@@ -1,0 +1,4 @@
+<resources>
+    <string name="learning_track_as_skill">Bu konuyu beceri olarak takip et</string>
+    <string name="learning_skill_limit">En fazla 100 beceri konusu takip edebilirsiniz.</string>
+</resources>

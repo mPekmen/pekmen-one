@@ -102,7 +102,8 @@ internal fun PlannerWeekDayCard(
     onEdit: (PlannerTask) -> Unit,
     nowWallMs: Long,
     zoneId: ZoneId,
-    onFocus: ((ExternalCalendarItem) -> Unit)?
+    onFocus: ((ExternalCalendarItem) -> Unit)?,
+    suggestions: CalendarSuggestionControls? = null
 ) {
     var showPast by rememberSaveable { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -119,7 +120,7 @@ internal fun PlannerWeekDayCard(
             }
             day.tasks.forEach { PlannerHistoryRow(it, onEdit) }
             val (past, current) = day.events.sortedBy { it.beginWallMs }.partition { it.endWallMs <= nowWallMs }
-            current.forEach { ExternalCalendarCard(it, zoneId, onFocus) }
+            current.forEach { ExternalCalendarCard(it, zoneId, onFocus, suggestions) }
             if (past.isNotEmpty()) {
                 PastCalendarToggle(showPast) { showPast = !showPast }
                 if (showPast) past.forEach { ExternalCalendarCard(it, zoneId, onFocus) }

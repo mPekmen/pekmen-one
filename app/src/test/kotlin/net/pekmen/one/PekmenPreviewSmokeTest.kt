@@ -7,8 +7,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import net.pekmen.one.core.designsystem.theme.PekmenOneTheme
 import net.pekmen.one.core.model.BuiltInProfiles
@@ -157,6 +159,8 @@ class PekmenPreviewSmokeTest {
         composeRule.onNodeWithText("Summary").assertIsDisplayed()
         composeRule.runOnIdle { pageIndex = 2 }
         composeRule.onNodeWithText("Dark (Midnight Violet)").assertIsDisplayed()
+        composeRule.onNodeWithText("Focus").performClick()
+        composeRule.onNodeWithText("Focus").assertIsSelected()
         composeRule.runOnIdle { pageIndex = 3 }
         composeRule.onNodeWithText("Private Circles").assertIsDisplayed()
     }

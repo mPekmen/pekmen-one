@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.pekmen.one.core.data.CompletedSessionItem
@@ -75,12 +74,16 @@ class InsightsViewModel(
         )
         val start = period.startOn(today)
         val goal = when (period) {
-            InsightsPeriod.DAY -> prefs.dailyGoalMinutes
+            InsightsPeriod.DAY -> prefs.dailyGoalFor(today.dayOfWeek)
             InsightsPeriod.WEEK -> prefs.weeklyGoalMinutes
             InsightsPeriod.MONTH -> 0
         }
-        historyRepository.observeCompletedInPeriod(start, today).map { sessions ->
-            periodSummary(period, start, today, sessions, goal)
+        combine(
+            historyRepository.observeCompletedInPeriod(start, today),
+            learningRepository?.observeTopics() ?: flowOf(emptyList())
+        ) { sessions, topics ->
+            val skills = topics.filter { it.id in prefs.skillTopicIds }.associate { it.id to it.title }
+            periodSummary(period, start, today, sessions, goal, skills)
         }
     }
 

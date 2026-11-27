@@ -14,6 +14,15 @@ import java.time.LocalDate
 
 class InsightsPeriodsTest {
     @Test
+    fun skillTotalsDoNotMixTopicsAndShowTheUnpracticedSkillFirst() {
+        val fixture = row(LocalDate.of(2026, 11, 27))
+        val practiced = fixture.copy(session = fixture.session.copy(topicId = "reading"))
+        val untracked = fixture.copy(session = fixture.session.copy(topicId = "other"))
+        val stats = skillPractice(listOf(untracked, practiced), mapOf("reading" to "Reading", "writing" to "Writing"))
+        assertEquals(listOf(SkillPractice("writing", "Writing", 0), SkillPractice("reading", "Reading", 600)), stats)
+    }
+
+    @Test
     fun recurringOccurrencesCountTheirPlanOnceAndAllCompletedFocus() {
         val fixture = row(LocalDate.of(2026, 11, 27))
         val first = CalendarOccurrence(12, 100, "Synthetic recurring event")

@@ -2,6 +2,8 @@ package net.pekmen.one.core.cloud.sync
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import net.pekmen.one.core.cloud.auth.AuthHttpTransport
 import net.pekmen.one.core.cloud.auth.BoundedSupabaseTransport
@@ -15,6 +17,19 @@ class SupabaseSyncRemoteGateway internal constructor(
     private val transport: AuthHttpTransport
 ) : SyncRemoteGateway {
     constructor(config: SupabaseAuthConfig) : this(config, BoundedSupabaseTransport(MAX_SYNC_RESPONSE_BYTES))
+
+    /** Checks the wire contract only. Authorization is enforced in PostgreSQL. */
+    suspend fun checkCompatibility(accessToken: String): Result<Unit> = rpc(
+        function = "pekmen_sync_capabilities_v1",
+        accessToken = accessToken,
+        body = buildJsonObject {},
+        output = SyncCapabilities.serializer()
+    ).mapCatching { capabilities ->
+        check(capabilities.protocolVersion == 1 && capabilities.recoveryWriteVersion == 2 &&
+            capabilities.preferencesVersion == 2) {
+            "Unsupported cloud sync schema"
+        }
+    }
 
     override suspend fun pushMutations(
         accessToken: String,
@@ -54,10 +69,17 @@ class SupabaseSyncRemoteGateway internal constructor(
         request: Request,
         input: KSerializer<Request>,
         output: KSerializer<Response>
+    ): Result<Response> = rpc(
+        function, accessToken,
+        buildJsonObject { put("request", SyncPayloadJson.codec.encodeToJsonElement(input, request)) },
+        output
+    )
+
+    private suspend fun <Response> rpc(
+        function: String, accessToken: String, body: JsonObject, output: KSerializer<Response>
     ): Result<Response> = try {
         require(accessToken.isNotBlank())
         val codec = SyncPayloadJson.codec
-        val body = buildJsonObject { put("request", codec.encodeToJsonElement(input, request)) }
         val result = transport.request(
             "POST", config.origin.resolve("/rest/v1/rpc/$function"), config.publishableKey, accessToken, body
         )
@@ -76,6 +98,13 @@ class SupabaseSyncRemoteGateway internal constructor(
         private const val MAX_SYNC_RESPONSE_BYTES = 4 * 1024 * 1024
     }
 }
+
+@Serializable
+private data class SyncCapabilities(
+    val protocolVersion: Int,
+    val recoveryWriteVersion: Int,
+    val preferencesVersion: Int
+)
 
 private fun SyncEntityPayload.canTravelBetweenDevices(): Boolean =
     this !is FocusSessionPayload ||

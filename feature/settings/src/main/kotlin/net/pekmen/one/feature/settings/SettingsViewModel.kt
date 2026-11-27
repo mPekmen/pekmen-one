@@ -117,6 +117,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setDayRolloverHour(hour) }
     }
 
+    fun setWeekdayGoal(day: Int, minutes: Int?) {
+        viewModelScope.launch { preferencesRepository.setWeekdayGoal(day, minutes) }
+    }
+
     fun setAutoStartBreaks(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setAutoStartBreaks(enabled) }
     }

@@ -81,6 +81,7 @@ fun LearningRoute(
         onSaveTopic = viewModel::saveTopic,
         onDeleteTopic = viewModel::deleteTopic,
         onViewTopicHistory = viewModel::openTopicHistory,
+        onMarkSkill = viewModel::markSkillTopic,
         topicHistory = history,
         modifier = modifier
     )
@@ -106,6 +107,7 @@ fun LearningScreen(
     onSaveTopic: (String?, String, String?, String, TopicStatus, String?) -> Unit,
     onDeleteTopic: (String) -> Unit,
     onViewTopicHistory: (LearningTopic) -> Unit = {},
+    onMarkSkill: (String, Boolean) -> Unit = { _, _ -> },
     topicHistory: List<CompletedSessionItem> = emptyList(),
     modifier: Modifier = Modifier
 ) {
@@ -194,7 +196,9 @@ fun LearningScreen(
             onDismiss = onDismissEditor,
             onSave = onSaveTopic,
             onDelete = onDeleteTopic,
-            onViewHistory = onViewTopicHistory
+            onViewHistory = onViewTopicHistory,
+            isSkill = modal.existing?.id in state.skillTopicIds,
+            onMarkSkill = onMarkSkill
         )
         is LearningEditorModal.TopicHistory -> TopicHistorySheet(
             topic = modal.topic,

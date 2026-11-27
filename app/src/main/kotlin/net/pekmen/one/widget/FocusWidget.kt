@@ -78,10 +78,15 @@ abstract class FocusWidget(private val wide: Boolean) : GlanceAppWidget() {
             val snapshot by snapshots.collectAsState(initial = initial)
             val access by app.accounts.access.collectAsState()
             val readyId = (access as? AccountAccess.Personal)?.takeIf { it.setup.completed }?.account?.id?.value
-            RenderFocusWidget(snapshot?.takeIf { readyId == it.ownerId }, wide && LocalSize.current.width >= 230.dp)
+            RenderFocusWidget(
+                snapshot?.takeIf { readyId == it.ownerId }, widgetRendersWide(wide, LocalSize.current.width)
+            )
         }
     }
 }
+
+internal fun widgetRendersWide(wideProvider: Boolean, width: androidx.compose.ui.unit.Dp): Boolean =
+    wideProvider && width >= 230.dp
 
 @Composable
 private fun RenderFocusWidget(state: FocusWidgetState?, wide: Boolean) {

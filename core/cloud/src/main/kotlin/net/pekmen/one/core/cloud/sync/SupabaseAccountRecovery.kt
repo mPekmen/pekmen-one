@@ -140,18 +140,21 @@ class SupabaseAccountRecovery internal constructor(
         val autoStartBreaks: Boolean,
         val autoStartNextFocus: Boolean,
         val customMinutes: Int,
-        val customBreakEnabled: Boolean
+        val customBreakEnabled: Boolean,
+        val weekdayGoals: Map<Int, Int> = emptyMap(),
+        val skillTopicIds: Set<String> = emptySet()
     ) {
         constructor(prefs: PortableFocusPreferences) : this(
             prefs.theme.name, prefs.rolloverHour, prefs.autoStartBreaks, prefs.autoStartNextFocus,
-            prefs.customMinutes, prefs.customBreakEnabled
+            prefs.customMinutes, prefs.customBreakEnabled, prefs.weekdayGoals, prefs.skillTopicIds
         )
 
         fun toDomain(): PortableFocusPreferences {
             require(rolloverHour in 0..12 && customMinutes in 1..480)
+            require(weekdayGoals.all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
             return PortableFocusPreferences(
                 ThemePreference.valueOf(theme), rolloverHour, autoStartBreaks, autoStartNextFocus,
-                customMinutes, customBreakEnabled
+                customMinutes, customBreakEnabled, weekdayGoals, skillTopicIds
             )
         }
     }
