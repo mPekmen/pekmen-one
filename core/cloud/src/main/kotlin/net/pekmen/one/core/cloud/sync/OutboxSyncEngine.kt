@@ -156,9 +156,12 @@ class OutboxSyncEngine(
             val allPending = syncOutboxDao.getPendingBatchForOwner(session.userId, PREFETCH_OUTBOX_LIMIT)
             if (allPending.isEmpty()) break
             val sortedBatch = allPending
-                .sortedWith(compareBy<SyncOutboxEntity>({ tablePriority(it.entityTable) }, { it.createdAtMs }))
+                .sortedWith(compareBy<SyncOutboxEntity>(
+                    { tablePriority(it.entityTable) }, { it.createdAtMs }, { it.mutationId }
+                ))
+                .distinctBy { it.entityTable to it.entityId }
                 .take(pushBatchSize)
-            val items = sortedBatch.map { buildMutationItem(it, session.userId) }
+            val items = database.withTransaction { sortedBatch.map { freezeMutation(it, session.userId) } }
             val response = remoteGateway.pushMutations(session.accessToken, SyncPushRequest(items))
                 .getOrElse { error ->
                     sortedBatch.forEach { syncOutboxDao.markFailedAttempt(it.mutationId, error.message) }
@@ -219,6 +222,11 @@ class OutboxSyncEngine(
                             expectedClientUpdatedAtMs = item.clientUpdatedAtMs,
                             serverUpdatedAtMs = ack.serverUpdatedAtMs,
                             resolvedVersion = ack.resolvedVersion
+                        )
+                    }
+                    if (winner == null || winner.sync.clientUpdatedAtMs == item.clientUpdatedAtMs) {
+                        syncOutboxDao.rebaseUnsent(
+                            ownerUserId, ack.entityTable, ack.entityId, ack.mutationId, ack.resolvedVersion
                         )
                     }
                 } else {
@@ -340,7 +348,12 @@ class OutboxSyncEngine(
         }
     }
 
-    private fun buildMutationItem(outbox: SyncOutboxEntity, userId: String): SyncMutationItem {
+    private suspend fun freezeMutation(outbox: SyncOutboxEntity, userId: String): SyncMutationItem {
+        if (outbox.payloadJson.startsWith(WIRE_PREFIX)) {
+            return SyncPayloadJson.codec.decodeFromString(
+                SyncMutationItem.serializer(), outbox.payloadJson.removePrefix(WIRE_PREFIX)
+            )
+        }
         val table = SyncEntityTable.fromTableName(outbox.entityTable)
         val payload = table?.let { recordStore.readPayloadById(it, outbox.entityId, userId) }
             ?: SyncPayloadJson.decodePayload(outbox.payloadJson)
@@ -349,7 +362,7 @@ class OutboxSyncEngine(
         } else {
             SyncOpType.UPSERT
         }
-        return SyncMutationItem(
+        val item = SyncMutationItem(
             mutationId = outbox.mutationId,
             entityTable = outbox.entityTable,
             entityId = outbox.entityId,
@@ -358,6 +371,9 @@ class OutboxSyncEngine(
             clientUpdatedAtMs = payload.sync.clientUpdatedAtMs,
             payload = payload
         )
+        val frozen = SyncPayloadJson.codec.encodeToString(SyncMutationItem.serializer(), item)
+        syncOutboxDao.enqueue(outbox.copy(payloadJson = WIRE_PREFIX + frozen))
+        return item
     }
 
     private fun tablePriority(tableName: String): Int = when (tableName) {
@@ -375,6 +391,7 @@ class OutboxSyncEngine(
     )
 
     companion object {
+        private const val WIRE_PREFIX = "wire-v1:"
         const val DEFAULT_PUSH_BATCH_SIZE = 20
         const val DEFAULT_PULL_PAGE_SIZE = 100
         private const val PREFETCH_OUTBOX_LIMIT = 500

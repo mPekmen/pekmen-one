@@ -3,6 +3,7 @@ package net.pekmen.one.core.cloud.sync
 import android.app.job.JobParameters
 import android.app.job.JobService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -12,7 +13,7 @@ import kotlinx.coroutines.launch
  * Implemented by PekmenApplication when cloud sync is enabled.
  */
 interface SyncTriggerProvider {
-    fun syncRunner(): suspend () -> Result<Int>
+    suspend fun runSync(ownerUserId: String): Result<Int>
 }
 
 /**
@@ -27,11 +28,16 @@ class SyncJobService : JobService() {
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val provider = applicationContext as? SyncTriggerProvider ?: return false
+        val owner = params?.extras?.getString(JobSchedulerSyncScheduler.OWNER_KEY) ?: return false
         activeJob?.cancel()
         activeJob = serviceScope.launch {
-            val shouldReschedule = runCatching {
-                provider.syncRunner().invoke().isFailure
-            }.getOrDefault(true)
+            val shouldReschedule = try {
+                provider.runSync(owner).isFailure
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                true
+            }
             jobFinished(params, shouldReschedule)
         }
         return true

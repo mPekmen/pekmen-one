@@ -25,6 +25,7 @@ import net.pekmen.one.account.AccountPage
 import net.pekmen.one.account.AccountProfileScreen
 import net.pekmen.one.account.ActiveAccount
 import net.pekmen.one.account.AuthScreen
+import net.pekmen.one.account.CloudRecoveryScreen
 import net.pekmen.one.account.PasswordRecoveryScreen
 import net.pekmen.one.account.PersonalSetupScreen
 import net.pekmen.one.core.cloud.auth.IdentityError
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     }
                     AccountAccess.SignedOut -> AuthScreen(accounts, linkError)
                     AccountAccess.Recovery -> PasswordRecoveryScreen(accounts)
+                    AccountAccess.CloudRecoveryFailed -> CloudRecoveryScreen(accounts)
                     is AccountAccess.Personal -> key(current.account) {
                         if (!current.setup.completed) {
                             PersonalSetupScreen(accounts, current)

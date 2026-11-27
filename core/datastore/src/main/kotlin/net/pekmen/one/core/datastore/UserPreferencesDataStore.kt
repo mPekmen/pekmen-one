@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -50,7 +51,14 @@ class UserPreferencesDataStore(
         )
     }
 
-    suspend fun savePersonalSetup(setup: PersonalSetup, applySelectedProfile: Boolean = false) {
+    val recoveryRevision: Flow<Long> = dataStore.data.map { it[RECOVERY_REVISION] ?: 0L }
+    val recoveryPending: Flow<Boolean> = dataStore.data.map { it[RECOVERY_PENDING] ?: true }
+
+    suspend fun savePersonalSetup(
+        setup: PersonalSetup,
+        applySelectedProfile: Boolean = false,
+        confirmedRevision: Long? = null
+    ) {
         check(account != null) { "Setup requires an account-scoped store" }
         dataStore.edit { prefs ->
             prefs[SETUP_NAME] = setup.name
@@ -66,6 +74,8 @@ class UserPreferencesDataStore(
             else prefs[SETUP_LESSON_ID] = firstLessonId
             prefs[SETUP_STEP] = setup.step
             prefs[SETUP_COMPLETED] = setup.completed
+            if (confirmedRevision != null) prefs[RECOVERY_REVISION] = confirmedRevision
+            prefs[RECOVERY_PENDING] = setup.completed && confirmedRevision == null
             if (applySelectedProfile) prefs[KEY_SELECTED_PROFILE_ID] = setup.profileId
         }
     }
@@ -197,5 +207,7 @@ class UserPreferencesDataStore(
         private val SETUP_LESSON_ID = stringPreferencesKey("setup_lesson_id")
         private val SETUP_STEP = intPreferencesKey("setup_step")
         private val SETUP_COMPLETED = booleanPreferencesKey("setup_completed")
+        private val RECOVERY_REVISION = longPreferencesKey("setup_recovery_revision")
+        private val RECOVERY_PENDING = booleanPreferencesKey("setup_recovery_pending")
     }
 }

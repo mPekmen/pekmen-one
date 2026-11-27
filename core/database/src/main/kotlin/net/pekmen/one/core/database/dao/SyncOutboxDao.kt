@@ -28,6 +28,13 @@ interface SyncOutboxDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueue(entry: SyncOutboxEntity)
 
+    @Query(
+        "UPDATE sync_outbox SET base_version = :version WHERE owner_user_id = :owner " +
+            "AND entity_table = :tableName AND entity_id = :entityId AND mutation_id != :exceptId " +
+            "AND payload_json NOT LIKE 'wire-v1:%'"
+    )
+    suspend fun rebaseUnsent(owner: String, tableName: String, entityId: String, exceptId: String, version: Long)
+
     @Query("DELETE FROM sync_outbox WHERE mutation_id IN (:mutationIds)")
     suspend fun deleteByMutationIds(mutationIds: List<String>)
 

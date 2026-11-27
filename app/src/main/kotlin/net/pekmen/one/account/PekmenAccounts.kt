@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,16 +25,19 @@ import net.pekmen.one.core.cloud.auth.KeystoreTokenVault
 import net.pekmen.one.core.cloud.auth.PendingAuthLinkStore
 import net.pekmen.one.core.cloud.auth.SupabaseAuthClient
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
+import net.pekmen.one.core.cloud.sync.JobSchedulerSyncScheduler
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.UuidV7
 import net.pekmen.one.core.platform.samsung.FocusQuickSettingsTileService
+import net.pekmen.one.core.platform.SystemTimeProvider
 import java.net.URI
 
 internal sealed interface AccountAccess {
     data object Restoring : AccountAccess
     data object SignedOut : AccountAccess
     data object Recovery : AccountAccess
+    data object CloudRecoveryFailed : AccountAccess
     data class Personal(val account: ActiveAccount, val setup: PersonalSetup) : AccountAccess
 }
 
@@ -40,26 +45,40 @@ internal class ActiveAccount(
     val id: AccountId,
     val email: String,
     val name: String?,
-    val container: AppContainer
+    val container: AppContainer,
+    val cloud: PersonalCloudSync? = null
+)
+
+internal data class PersonalSyncStatus(
+    val running: Boolean = false,
+    val failed: Boolean = false,
+    val lastSuccess: Long? = null
 )
 
 internal class PekmenAccounts(
     private val context: Context,
     private val scope: CoroutineScope,
-    config: SupabaseAuthConfig?
+    config: SupabaseAuthConfig?,
+    syncEnabled: Boolean = false
 ) {
     private val client = config?.let(::SupabaseAuthClient)
     private val vault = config?.let { KeystoreTokenVault(context, "pekmen_v2_session", it.storageNamespace) }
     private val links = config?.let { PendingAuthLinkStore(context, it.storageNamespace) }
     private val accessState = MutableStateFlow<AccountAccess>(AccountAccess.Restoring)
     private val lock = Mutex()
+    private val syncLock = Mutex()
+    private val syncConfig = config.takeIf { syncEnabled }
+    private val syncScheduler = JobSchedulerSyncScheduler(context)
+    private val syncState = MutableStateFlow(PersonalSyncStatus())
     private val accountStorage = mutableMapOf<AccountId, PersonalAccountStorage>()
     private val legacy by lazy { LegacyAccountImport(context) }
     private var session: AuthSessionRecord? = null
     private var recovery: AuthSessionRecord? = null
     private var expiry: Job? = null
+    private var syncObserver: Job? = null
 
     val access = accessState.asStateFlow()
+    val syncStatus = syncState.asStateFlow()
     val isConfigured: Boolean = client != null
     val hasVerificationLinks: Boolean = config?.redirect != null
 
@@ -294,17 +313,83 @@ internal class PekmenAccounts(
         val storage = accountStorage.getOrPut(id) { PersonalAccountStorage(context, id, scope) }
         val container = AppContainer(context, storage)
         container.profileRepository.ensureSeeded()
-        val saved = container.userPreferencesDataStore.personalSetup.first()
-        val publicAccount = ActiveAccount(id, record.email, record.displayName, container)
+        val local = container.userPreferencesDataStore.personalSetup.first()
+        val cloud = syncConfig?.let { PersonalCloudSync(it, storage, SystemTimeProvider(context)) }
+        val publicAccount = ActiveAccount(id, record.email, record.displayName, container, cloud)
         session = record
         scheduleExpiry(record)
+        val saved = if (!local.completed && cloud != null) {
+            try {
+                cloud.recover(freshRecord()) ?: local
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                accessState.value = AccountAccess.CloudRecoveryFailed
+                return
+            }
+        } else local
         exposeAccount(AccountAccess.Personal(publicAccount, saved))
+    }
+
+    suspend fun retryCloudRecovery() = lock.withLock {
+        if (accessState.value != AccountAccess.CloudRecoveryFailed) return@withLock
+        val current = session ?: return@withLock
+        accessState.value = AccountAccess.Restoring
+        activate(current)
+    }
+
+    suspend fun syncPersonal(owner: String? = null): Result<Int> = syncLock.withLock {
+        val observed = (accessState.value as? AccountAccess.Personal)?.takeIf { it.setup.completed }
+            ?: return@withLock Result.success(0)
+        val account = observed.account
+        val cloud = account.cloud ?: return@withLock Result.success(0)
+        if (owner != null && owner != account.id.value) return@withLock Result.success(0)
+        syncState.value = syncState.value.copy(running = true, failed = false)
+        try {
+            val current = lock.withLock {
+                checkAccount(account)
+                freshRecord()
+            }
+            val count = cloud.syncRows(current).getOrThrow()
+            lock.withLock {
+                val active = checkAccount(account)
+                val updated = cloud.syncSetup(current.accessToken, active.setup)
+                if (active.setup != updated) accessState.value = active.copy(setup = updated)
+                syncState.value = PersonalSyncStatus(lastSuccess = now())
+            }
+            Result.success(count)
+        } catch (error: CancellationException) {
+            if ((accessState.value as? AccountAccess.Personal)?.account === account) {
+                syncState.value = syncState.value.copy(running = false)
+            }
+            throw error
+        } catch (_: Exception) {
+            if ((accessState.value as? AccountAccess.Personal)?.account === account) {
+                syncState.value = syncState.value.copy(running = false, failed = true)
+            }
+            Result.failure(IllegalStateException("Cloud sync did not finish"))
+        }
+    }
+
+    private suspend fun freshRecord(): AuthSessionRecord {
+        freshAccessToken()
+        return requireNotNull(session)
     }
 
     private fun exposeAccount(active: AccountAccess.Personal) {
         if (active.setup.completed) active.account.container.authorizePlatformEffects()
         accessState.value = active
         if (!active.setup.completed) return
+        active.account.cloud?.let { cloud ->
+            val owner = active.account.id.value
+            syncScheduler.schedulePeriodicSync(owner)
+            syncObserver?.cancel()
+            syncObserver = scope.launch {
+                combine(cloud.pending, cloud.setupPending) { count, setup -> count > 0 || setup }
+                    .distinctUntilChanged()
+                    .collect { pending -> if (pending) syncScheduler.scheduleImmediateSync(owner) }
+            }
+        }
         scope.launch {
             withReadyAccount { account ->
                 val container = account.container
@@ -318,6 +403,9 @@ internal class PekmenAccounts(
     private suspend fun lockAccount(clearVault: Boolean) {
         val previous = (accessState.value as? AccountAccess.Personal)?.account
         accessState.value = AccountAccess.SignedOut
+        syncObserver?.cancel()
+        syncScheduler.cancelSync()
+        syncState.value = PersonalSyncStatus()
         session = null
         expiry?.cancel()
         withContext(NonCancellable) {

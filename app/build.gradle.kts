@@ -17,6 +17,7 @@ val supabaseUrl = providers.gradleProperty("pekmen.supabaseUrl").getOrElse("")
 val supabaseAnonKey = providers.gradleProperty("pekmen.supabasePublishableKey")
     .orElse(providers.gradleProperty("pekmen.supabaseAnonKey")).getOrElse("")
 val redirectHost = providers.gradleProperty("pekmen.authRedirectHost").getOrElse("")
+val syncEnabled = cloudEnabled && providers.gradleProperty("pekmen.syncEnabled").orNull == "true"
 
 val hasLegacyClientKey = runCatching {
     val claims = Base64.getUrlDecoder().decode(supabaseAnonKey.split('.')[1]).decodeToString()
@@ -40,10 +41,11 @@ android {
         applicationId = "net.pekmen.one"
         minSdk = 29
         targetSdk = 35
-        versionName = "2.1.0"
-        versionCode = 3
+        versionName = "2.2.0"
+        versionCode = 4
 
         buildConfigField("boolean", "CLOUD_ENABLED", cloudEnabled.toString())
+        buildConfigField("boolean", "SYNC_ENABLED", syncEnabled.toString())
         buildConfigField("String", "SUPABASE_URL", buildConfigString(supabaseUrl))
         buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(supabaseAnonKey))
         buildConfigField("String", "AUTH_REDIRECT_HOST", buildConfigString(redirectHost.lowercase()))

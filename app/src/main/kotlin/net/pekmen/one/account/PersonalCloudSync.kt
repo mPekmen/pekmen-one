@@ -1,0 +1,69 @@
+package net.pekmen.one.account
+
+import kotlinx.coroutines.flow.first
+import net.pekmen.one.core.cloud.DefaultCloudRlsGateProvider
+import net.pekmen.one.core.cloud.auth.AuthSessionRecord
+import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
+import net.pekmen.one.core.cloud.sync.OutboxSyncEngine
+import net.pekmen.one.core.cloud.sync.SupabaseAccountRecovery
+import net.pekmen.one.core.cloud.sync.SupabaseSyncRemoteGateway
+import net.pekmen.one.core.cloud.sync.SyncEntityTable
+import net.pekmen.one.core.cloud.sync.SyncPullRequest
+import net.pekmen.one.core.model.PersonalSetup
+import net.pekmen.one.core.model.TimeProvider
+
+internal class PersonalCloudSync(
+    config: SupabaseAuthConfig,
+    private val storage: PersonalAccountStorage,
+    timeProvider: TimeProvider
+) {
+    private val remote = SupabaseSyncRemoteGateway(config)
+    private val recovery = SupabaseAccountRecovery(config)
+    private val engine = OutboxSyncEngine(
+        storage.database, remote, DefaultCloudRlsGateProvider(true, true, true), timeProvider
+    )
+    val pending = storage.database.syncOutboxDao().observePendingCount(storage.accountId.value)
+    val setupPending = storage.preferences.recoveryPending
+
+    suspend fun recover(session: AuthSessionRecord): PersonalSetup? {
+        val snapshot = recovery.read(session.accessToken, storage.accountId).getOrThrow()
+        if (snapshot == null) {
+            // A missing manifest cannot authorize a fresh setup when history already exists.
+            val hasHistory = SyncEntityTable.entries.any { table ->
+                remote.pullDeltas(session.accessToken, SyncPullRequest(table.tableName, 0, "", 1))
+                    .getOrThrow().records.isNotEmpty()
+            }
+            check(!hasHistory) { "Cloud history has no recovery manifest" }
+            return null
+        }
+        engine.sync(session).getOrThrow()
+        storage.preferences.savePersonalSetup(snapshot.setup, true, snapshot.revision)
+        return snapshot.setup
+    }
+
+    suspend fun syncRows(session: AuthSessionRecord): Result<Int> = engine.sync(session)
+
+    suspend fun syncSetup(accessToken: String, local: PersonalSetup): PersonalSetup {
+        val preferences = storage.preferences
+        val snapshot = recovery.read(accessToken, storage.accountId).getOrThrow()
+        val revision = preferences.recoveryRevision.first()
+        if (!preferences.recoveryPending.first()) {
+            checkNotNull(snapshot) { "Cloud recovery snapshot is missing" }
+            if (snapshot.revision == revision) return local
+            preferences.savePersonalSetup(
+                snapshot.setup, snapshot.setup.profileId != local.profileId, snapshot.revision
+            )
+            return snapshot.setup
+        }
+        val equivalent = snapshot != null && portableSetup(local) == portableSetup(snapshot.setup)
+        val confirmed = if (equivalent) snapshot else {
+            check((snapshot?.revision ?: 0L) == revision) { "Cloud setup revision has changed" }
+            recovery.write(accessToken, storage.accountId, revision, local).getOrThrow()
+        }
+        checkNotNull(confirmed) { "Cloud setup write needs reconciliation" }
+        preferences.savePersonalSetup(local, confirmedRevision = confirmed.revision)
+        return local
+    }
+
+    private fun portableSetup(setup: PersonalSetup): PersonalSetup = setup.copy(firstLesson = "", step = 0)
+}

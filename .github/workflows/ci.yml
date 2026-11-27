@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, "feat/**" ]
+    branches: [ main, "feat/**", "codex/**" ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "codex/**" ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

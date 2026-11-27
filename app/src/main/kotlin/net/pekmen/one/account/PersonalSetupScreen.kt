@@ -253,6 +253,7 @@ internal fun AccountProfileScreen(
         if (editPreferences) {
             FocusPreferencesEditor(accounts, active) { editPreferences = false }
         }
+        CloudSyncPanel(accounts, active.account)
         OutlinedButton(onClick = { confirmSignOut = true }, enabled = !action.busy) {
             Text(stringResource(R.string.auth_sign_out))
         }

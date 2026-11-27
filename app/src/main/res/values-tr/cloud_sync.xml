@@ -1,0 +1,14 @@
+<resources>
+    <string name="cloud_sync_title">Bulut senkronizasyonu</string>
+    <string name="cloud_unavailable">Bu derlemede bulut senkronizasyonu kullanılamıyor.</string>
+    <string name="cloud_recovery_title">Hesap kurtarma</string>
+    <string name="cloud_recovery_failed">Hesabınız doğrulandı. Bulut verileri denetlenemedi veya geri yüklenemedi. Bağlantı kurduğunuzda yeniden deneyin.</string>
+    <string name="cloud_retry">Yeniden dene</string>
+    <string name="cloud_pending">Bekleyen değişiklikler: %1$d</string>
+    <string name="cloud_last_sync">Son başarılı senkronizasyon: %1$s</string>
+    <string name="cloud_running">Senkronize ediliyor…</string>
+    <string name="cloud_failed">Senkronizasyon tamamlanamadı. Yerel değişiklikler bu cihazda duruyor.</string>
+    <string name="cloud_recoverable">Bulut son senkronizasyonu onayladı. Eşitlenen kayıtlar yeniden kurulumda geri yüklenebilir.</string>
+    <string name="cloud_unconfirmed">Buluttan kurtarma durumu henüz doğrulanmadı.</string>
+    <string name="cloud_sync_now">Şimdi senkronize et</string>
+</resources>

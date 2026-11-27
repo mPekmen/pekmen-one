@@ -15,7 +15,9 @@ Pekmen One keeps personal data in account-scoped local storage. Cloud networking
 - **Conflict comparator**: `public.should_incoming_mutation_win(...)` enforcing tombstone-first, then `client_updated_at_ms`, then `version`
 - **Private Circles (M6)**: `social_circles`, `social_circle_memberships`, `social_member_summaries` + `public.join_circle_by_invite_code(...)`
 
-The V2.2 migrations add account recovery with revision checks, restrict the circle membership RPC to the caller, and add authenticated delta reads and tombstone protection to the existing sync tables. Android account activation and entity uploads still require integration and end-to-end verification.
+The V2.2 migrations run in filename order. They add the recovery manifest, restrict the circle membership RPC, add delta reads and tombstone protection, and enable batched writes through a dedicated non-login role subject to RLS. Migration `20261127000004` needs a migration identity that can create and assign the dedicated role. Verify this on a disposable instance before deployment.
+
+Enable the Android sync path with `-Ppekmen.syncEnabled=true` after the matching migrations and two-account tests pass in the target test environment. Configure the Supabase origin and publishable key locally.
 
 ## Security & RLS Invariants
 

@@ -1,0 +1,14 @@
+<resources>
+    <string name="cloud_sync_title">Cloud sync</string>
+    <string name="cloud_unavailable">Cloud sync is unavailable in this build.</string>
+    <string name="cloud_recovery_title">Account recovery</string>
+    <string name="cloud_recovery_failed">Your account was verified. Its cloud data could not be checked or restored. Try again when connected.</string>
+    <string name="cloud_retry">Try again</string>
+    <string name="cloud_pending">Pending changes: %1$d</string>
+    <string name="cloud_last_sync">Last successful sync: %1$s</string>
+    <string name="cloud_running">Synchronizing…</string>
+    <string name="cloud_failed">Sync did not finish. Local changes are still on this device.</string>
+    <string name="cloud_recoverable">The cloud confirmed the last sync. Those synced records can be restored after reinstalling.</string>
+    <string name="cloud_unconfirmed">Cloud recovery is pending confirmation.</string>
+    <string name="cloud_sync_now">Sync now</string>
+</resources>

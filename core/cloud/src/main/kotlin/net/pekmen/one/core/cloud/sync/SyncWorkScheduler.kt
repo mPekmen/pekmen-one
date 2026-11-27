@@ -4,6 +4,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.os.PersistableBundle
 
 /**
  * Background sync scheduling contract. Avoids external WorkManager dependencies so
@@ -39,9 +40,10 @@ class JobSchedulerSyncScheduler(
             IMMEDIATE_JOB_ID,
             ComponentName(context.applicationContext, SyncJobService::class.java)
         )
+            .setExtras(ownerExtras(ownerUserId))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setMinimumLatency(0L)
-            .setOverrideDeadline(IMMEDIATE_DEADLINE_MS)
+            .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
             .setPersisted(false)
             .build()
         scheduler.schedule(jobInfo)
@@ -55,6 +57,7 @@ class JobSchedulerSyncScheduler(
             PERIODIC_JOB_ID,
             ComponentName(context.applicationContext, SyncJobService::class.java)
         )
+            .setExtras(ownerExtras(ownerUserId))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(clampedInterval)
             .setPersisted(false)
@@ -68,9 +71,11 @@ class JobSchedulerSyncScheduler(
         scheduler.cancel(PERIODIC_JOB_ID)
     }
 
+    private fun ownerExtras(ownerUserId: String) = PersistableBundle().apply { putString(OWNER_KEY, ownerUserId) }
+
     companion object {
         const val IMMEDIATE_JOB_ID = 5201
         const val PERIODIC_JOB_ID = 5202
-        private const val IMMEDIATE_DEADLINE_MS = 60_000L
+        internal const val OWNER_KEY = "pekmen.sync.owner"
     }
 }

@@ -70,7 +70,7 @@ class PekmenApplication :
                     "parseSucceeded=${config != null}"
             )
         }
-        accounts = PekmenAccounts(this, applicationScope, config)
+        accounts = PekmenAccounts(this, applicationScope, config, BuildConfig.SYNC_ENABLED)
         container.appShortcutsPublisher.publishDynamicShortcuts()
         applicationScope.launch { accounts.restore() }
         observeWidgetPreferences()
@@ -166,9 +166,9 @@ class PekmenApplication :
 
     override fun launcherActivityClass(): Class<out Activity> = MainActivity::class.java
 
-    override fun syncRunner(): suspend () -> Result<Int> = {
-        accounts.withReadyAccount { it.container.cloudAccountRepository.triggerSyncNow() }
-            ?: Result.failure(IllegalStateException("No verified account"))
+    override suspend fun runSync(ownerUserId: String): Result<Int> {
+        accounts.restore()
+        return accounts.syncPersonal(ownerUserId)
     }
 
     override fun onTerminate() {
