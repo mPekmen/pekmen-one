@@ -16,6 +16,19 @@ DECLARE
                 "createdAtMs":100,"clientUpdatedAtMs":100,"version":1}}}';
     response jsonb;
     original jsonb := mutation;
+    session_mutation jsonb := '{
+      "mutationId":"80000000-0000-4000-8000-000000000008","entityTable":"focus_sessions",
+      "entityId":"81000000-0000-4000-8000-000000000008","opType":"UPSERT","baseVersion":0,"clientUpdatedAtMs":1100,
+      "payload":{"id":"81000000-0000-4000-8000-000000000008","kind":"focus_session",
+        "profileId":"01900000-0000-7000-8000-000000000001","sessionMode":"STOPWATCH",
+        "status":"COMPLETED","currentPhase":"FOCUS","completedFocusCycles":0,
+        "startedAtWallMs":100,"endedAtWallMs":1100,"effectiveDayDate":"2026-11-27",
+        "actualFocusSec":1,"actualBreakSec":0,"pauseCount":0,"isManualEntry":false,
+        "wasManuallyAdjusted":false,"interruptedByReboot":false,"calendarTitle":"Synthetic private title",
+        "sync":{"ownerUserId":"10000000-0000-4000-8000-000000000001","createdAtMs":100,"clientUpdatedAtMs":1100},
+        "segments":[{"id":"82000000-0000-4000-8000-000000000008","sessionId":"81000000-0000-4000-8000-000000000008",
+          "segmentIndex":0,"phase":"FOCUS","startedAtWallMs":100,"startedAtElapsedMs":100,
+          "bootCount":1,"lastCheckpointedDurationMs":0,"endedAtWallMs":1100,"durationMs":1000}]}}';
 BEGIN
     response := public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(mutation)));
     IF response #>> '{results,0,resolvedVersion}' IS DISTINCT FROM '1' THEN
@@ -49,6 +62,13 @@ BEGIN
         RAISE EXCEPTION 'Client could bypass the RPC';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
+    PERFORM public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(session_mutation)));
+    response := public.pekmen_sync_pull_v1(
+        '{"entityTable":"focus_sessions","afterServerUpdatedAtMs":0,"afterEntityId":"","limit":10}');
+    IF response #>> '{records,0,payload,segments,0,durationMs}' IS DISTINCT FROM '1000'
+        OR response #>> '{records,0,payload,calendarTitle}' IS NOT NULL THEN
+        RAISE EXCEPTION 'Focus session did not round trip privately';
+    END IF;
     PERFORM set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
     IF EXISTS (SELECT FROM public.learning_subjects WHERE id = row_id::uuid) THEN
         RAISE EXCEPTION 'Second account could read the first account record';
@@ -56,6 +76,14 @@ BEGIN
     BEGIN
         PERFORM public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(original)));
         RAISE EXCEPTION 'Second account could push as the first account';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    session_mutation := jsonb_set(session_mutation, '{payload,sync,ownerUserId}',
+        '"20000000-0000-4000-8000-000000000002"');
+    session_mutation := jsonb_set(session_mutation, '{payload,subjectId}', to_jsonb(row_id));
+    BEGIN
+        PERFORM public.pekmen_sync_push_v1(jsonb_build_object('mutations', jsonb_build_array(session_mutation)));
+        RAISE EXCEPTION 'Second account could reference the first account subject';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 END;
