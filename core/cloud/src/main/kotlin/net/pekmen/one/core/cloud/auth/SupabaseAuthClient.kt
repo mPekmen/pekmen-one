@@ -244,7 +244,9 @@ class SupabaseAuthClient internal constructor(
     }
 }
 
-private object HttpsAuthTransport : AuthHttpTransport {
+internal object HttpsAuthTransport : AuthHttpTransport by BoundedSupabaseTransport(MAX_RESPONSE_BYTES)
+
+internal class BoundedSupabaseTransport(private val maxResponseBytes: Int) : AuthHttpTransport {
     override suspend fun request(
         method: String,
         url: URI,
@@ -278,7 +280,7 @@ private object HttpsAuthTransport : AuthHttpTransport {
                 while (true) {
                     val read = stream.read(buffer)
                     if (read == -1) break
-                    if (bytes.size() + read > MAX_RESPONSE_BYTES) throw IOException("Auth response too large")
+                    if (bytes.size() + read > maxResponseBytes) throw IOException("Supabase response too large")
                     bytes.write(buffer, 0, read)
                 }
                 bytes.toByteArray().decodeToString()

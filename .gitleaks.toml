@@ -6,14 +6,13 @@ useDefault = true
 [[rules]]
 id = "pekmen-keystore-or-secret-file"
 description = "Prevent accidental commits of keystore or local secrets references"
-regex = '''(?i)(storePassword|keyPassword|SUPABASE_SERVICE_ROLE_KEY|PRIVATE KEY-----)'''
+regex = '''(?i)((storePassword|keyPassword|SUPABASE_SERVICE_ROLE_KEY)\s*[:=]\s*["']?[A-Za-z0-9._-]{12,}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----)'''
 tags = ["secret", "android", "supabase"]
 
 [allowlist]
-description = "Allow documentation examples and skip transient Gradle/build artifacts"
+description = "Skip scanner configuration and local build artifacts"
 paths = [
-  '''^SECURITY\.md$''',
-  '''^docs/.*\.md$''',
+  '''^\.gitleaks\.toml$''',
   '''^scripts/verify-security\.ps1$''',
   '''^\.gradle/''',
   '''(^|/)build/''',

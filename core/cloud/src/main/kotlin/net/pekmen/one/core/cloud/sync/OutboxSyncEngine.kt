@@ -164,6 +164,9 @@ class OutboxSyncEngine(
                     sortedBatch.forEach { syncOutboxDao.markFailedAttempt(it.mutationId, error.message) }
                     return Result.failure(error)
                 }
+            if (!matchesSubmittedBatch(items, response)) {
+                return Result.failure(IllegalStateException("Invalid cloud mutation acknowledgement"))
+            }
             val outcome = applyPushResponse(session.userId, items, response)
             totalAccepted += outcome.acceptedCount
             if (outcome.rejectionError != null) {
@@ -171,6 +174,18 @@ class OutboxSyncEngine(
             }
         }
         return Result.success(totalAccepted)
+    }
+
+    private fun matchesSubmittedBatch(items: List<SyncMutationItem>, response: SyncPushResponse): Boolean {
+        val byId = items.associateBy { it.mutationId }
+        return response.results.size == items.size &&
+            response.results.map { it.mutationId }.toSet().size == items.size &&
+            response.results.all { ack ->
+                val item = byId[ack.mutationId]
+                item != null && item.entityId == ack.entityId && item.entityTable == ack.entityTable &&
+                    (ack.winningPayload?.let { it.id == item.entityId && it.table.tableName == item.entityTable }
+                        ?: true)
+            }
     }
 
     private suspend fun applyPushResponse(
@@ -185,7 +200,7 @@ class OutboxSyncEngine(
             for (ack in response.results) {
                 if (ack.accepted) {
                     acceptedIds += ack.mutationId
-                    val item = itemsByMutationId[ack.mutationId]
+                    val item = itemsByMutationId.getValue(ack.mutationId)
                     val winner = ack.winningPayload
                     if (winner != null) {
                         if (winner.sync.ownerUserId != ownerUserId) {
@@ -193,8 +208,11 @@ class OutboxSyncEngine(
                                 "Cross-tenant winningPayload rejected for ${ack.entityTable}:${ack.entityId}"
                             )
                         }
-                        recordStore.insertOrUpdateRemotePayload(winner, ack.serverUpdatedAtMs)
-                    } else if (item != null) {
+                        val local = recordStore.readLocalConflictState(winner.table, winner.id, ownerUserId)
+                        if (local == null || local.candidate.clientUpdatedAtMs <= item.clientUpdatedAtMs) {
+                            recordStore.insertOrUpdateRemotePayload(winner, ack.serverUpdatedAtMs)
+                        }
+                    } else {
                         recordStore.markSyncedIfUnchanged(
                             tableName = ack.entityTable,
                             entityId = ack.entityId,
@@ -222,7 +240,7 @@ class OutboxSyncEngine(
 
     private suspend fun pullAllTables(session: AuthSessionRecord): Result<Int> {
         var totalPulled = 0
-        for (table in SyncEntityTable.entries) {
+        for (table in SyncEntityTable.entries.sortedBy { tablePriority(it.tableName) }) {
             val tableCount = pullSingleTable(session, table).getOrElse { error ->
                 return Result.failure(error)
             }
@@ -249,6 +267,9 @@ class OutboxSyncEngine(
             val response = remoteGateway.pullDeltas(session.accessToken, request).getOrElse { error ->
                 return Result.failure(error)
             }
+            if (!matchesCursorPage(request, response)) {
+                return Result.failure(IllegalStateException("Invalid cloud delta page"))
+            }
             if (response.records.isNotEmpty()) {
                 applyPullPage(session.userId, table, response)
                 pulledForTable += response.records.size
@@ -258,6 +279,22 @@ class OutboxSyncEngine(
             if (!response.hasMore || response.records.isEmpty()) break
         }
         return Result.success(pulledForTable)
+    }
+
+    private fun matchesCursorPage(request: SyncPullRequest, response: SyncPullResponse): Boolean {
+        var timestamp = request.afterServerUpdatedAtMs
+        var id = request.afterEntityId
+        if (response.records.isEmpty()) return !response.hasMore
+        for (delta in response.records) {
+            val matchesPayload = delta.entityTable == request.entityTable &&
+                delta.payload.table.tableName == request.entityTable && delta.entityId == delta.payload.id
+            val advancesCursor = delta.serverUpdatedAtMs > timestamp ||
+                (delta.serverUpdatedAtMs == timestamp && delta.entityId > id)
+            if (!matchesPayload || !advancesCursor) return false
+            timestamp = delta.serverUpdatedAtMs
+            id = delta.entityId
+        }
+        return response.nextServerUpdatedAtMs == timestamp && response.nextEntityId == id
     }
 
     private suspend fun applyPullPage(
@@ -520,7 +557,15 @@ internal class RoomSyncRecordStore(
                 if (exists) taskDao.updateTask(entity) else taskDao.upsertTask(entity)
             }
             is FocusSessionPayload -> {
-                val entity = payload.toEntity(syncMeta)
+                val incoming = payload.toEntity(syncMeta)
+                val existing = if (exists) readPayloadById(
+                    payload.table, payload.id, payload.sync.ownerUserId
+                ) as? FocusSessionPayload else null
+                val entity = incoming.copy(
+                    calendarEventId = existing?.calendarEventId,
+                    calendarBeginWallMs = existing?.calendarBeginWallMs,
+                    calendarTitle = existing?.calendarTitle
+                )
                 if (exists) sessionDao.updateSession(entity) else sessionDao.insertSession(entity)
                 if (payload.segments.isNotEmpty()) {
                     portabilityDao.upsertSegments(payload.segments.map { it.toEntity() })

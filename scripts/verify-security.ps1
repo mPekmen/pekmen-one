@@ -21,7 +21,7 @@ try {
 
     Write-Host "==> [2/4] Scanning repository files for common secret patterns..." -ForegroundColor Cyan
     $secretRegex = '(-----BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY-----|SUPABASE_SERVICE_ROLE_KEY\s*=\s*["'']?[A-Za-z0-9\._-]{20,}|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})'
-    $allowRegex = '^(SECURITY\.md|docs/|scripts/verify-security\.ps1|\.gitleaks\.toml)'
+    $allowRegex = '^(scripts/verify-security\.ps1|\.gitleaks\.toml)$'
     $secretHits = @()
     foreach ($file in $allFiles) {
         if ($file -match $allowRegex) { continue }
@@ -30,7 +30,7 @@ try {
         if ($matches) { $secretHits += $matches }
     }
     if ($secretHits.Count -gt 0) {
-        $details = $secretHits | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+        $details = $secretHits | ForEach-Object { "$($_.Path):$($_.LineNumber)" }
         Write-Error ("Potential secret matches detected:`n" + ($details -join "`n"))
     }
     Write-Host "OK: Zero inline secret patterns found." -ForegroundColor Green
@@ -47,13 +47,13 @@ try {
         }
 
         if ($null -eq $gitleaksExe) {
-            Write-Warning "Gitleaks binary not found on PATH; skipping local gitleaks execution (CI runs gitleaks-action)."
+            Write-Error "Gitleaks is required for a local security scan. Install it or use the CI Gitleaks job."
         } else {
-            & $gitleaksExe git . --config .gitleaks.toml
+            & $gitleaksExe git . --log-opts=--all --config .gitleaks.toml --redact=100
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Gitleaks git history scan detected a violation!"
             }
-            & $gitleaksExe dir . --config .gitleaks.toml
+            & $gitleaksExe dir . --config .gitleaks.toml --redact=100
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Gitleaks working-tree scan detected a violation!"
             }
