@@ -32,11 +32,11 @@ Open-source (**AGPL-3.0**) offline-first personal focus OS and learning companio
    ```
 3. Run static analysis, license audit, and unit/data tests:
    ```bash
-   ./gradlew detekt lintDebug licenseeDebug :core:model:test testDebugUnitTest
+   ./gradlew detekt lintDebug :app:licenseeAndroidDebug :core:model:test testDebugUnitTest
    ```
 4. Run the local security & merged-manifest audit (PowerShell):
    ```powershell
-   ./scripts/verify-security.ps1 -AllowCloudPermissions
+   ./scripts/verify-security.ps1 -AllowCloudPermissions -RequireManifest
    ```
 5. After an approved in-place installation on an unlocked Android device, run `python3 scripts/smoke-debug-startup.py --apk app/build/outputs/apk/debug/app-debug.apk` (or use `py -3` on Windows). The check matches the installed APK before restarting the app, then confirms foreground activity, process stability, and absence of new crashes.
 

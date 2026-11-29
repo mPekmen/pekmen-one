@@ -15,7 +15,7 @@ Pekmen One keeps personal data in account-scoped local storage. Cloud networking
 - **Conflict comparator**: `public.should_incoming_mutation_win(...)` enforcing tombstone-first, then `client_updated_at_ms`, then `version`
 - **Private Circles (M6)**: `social_circles`, `social_circle_memberships`, `social_member_summaries` + `public.join_circle_by_invite_code(...)`
 
-Apply the baseline migration `20261119000001`, then V2.2 migrations `20261127000001` through `20261127000007` in filename order. Migration 06 restricts recovery writes to the versioned RPC and bounds batch payloads. Migration 07 adds weekday goals and owned skill topic IDs. Migrations 04 and 06 require a migration identity that can create and assign the dedicated non-login roles.
+Apply the baseline migration `20261119000001`, then V2.2 migrations `20261127000001` through `20261127000007` in filename order, followed by `20261129000001`. Migration 06 restricts recovery writes to the versioned RPC and bounds batch payloads. Migration 07 adds weekday goals and owned skill topic IDs. The final migration removes legacy API-role table privileges on sync data and grants authenticated reads subject to RLS. Migrations 04 and 06 require a migration identity that can create and assign the dedicated non-login roles.
 
 Enable the Android sync path with `-Ppekmen.syncEnabled=true` after the matching migrations and two-account tests pass in the target test environment. Configure the Supabase origin and publishable key locally.
 

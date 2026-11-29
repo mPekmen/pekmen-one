@@ -1,6 +1,7 @@
 param(
     [switch]$SkipGitleaks,
-    [switch]$AllowCloudPermissions
+    [switch]$AllowCloudPermissions,
+    [switch]$RequireManifest
 )
 
 $ErrorActionPreference = "Stop"
@@ -151,6 +152,8 @@ try {
             Write-Error ("SECURITY VIOLATION: Unexpected exported component(s): " + ($unexpected -join ", "))
         }
         Write-Host "OK: Merged manifest audited (allowBackup=false, no cleartext, minimal exported components, cloudAllowed=$AllowCloudPermissions)." -ForegroundColor Green
+    } elseif ($RequireManifest) {
+        throw "Merged debug manifest is missing at $mergedManifest."
     } else {
         Write-Host "Merged manifest not yet present at $mergedManifest (run assembleDebug first)." -ForegroundColor Yellow
     }

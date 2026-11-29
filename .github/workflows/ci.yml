@@ -52,14 +52,14 @@ jobs:
         run: ./gradlew lintDebug --stacktrace
 
       - name: Verify dependency licenses (AGPL-3.0 compatibility)
-        run: ./gradlew licenseeDebug --stacktrace
+        run: ./gradlew :app:licenseeAndroidDebug --stacktrace
 
       - name: Run unit, DAO, repository & Robolectric tests
         run: ./gradlew :core:model:test testDebugUnitTest --stacktrace
 
       - name: Verify merged manifest security invariants
         shell: pwsh
-        run: ./scripts/verify-security.ps1 -SkipGitleaks -AllowCloudPermissions
+        run: ./scripts/verify-security.ps1 -SkipGitleaks -AllowCloudPermissions -RequireManifest
 
       - name: Upload verification reports
         if: always()
@@ -77,6 +77,9 @@ jobs:
     name: PostgreSQL Migration & RLS Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        api-grants: [explicit, legacy]
     services:
       postgres:
         image: postgres:18
@@ -96,9 +99,14 @@ jobs:
         shell: bash
         run: |
           docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/support/local_auth.sql
+          if [ "$API_GRANTS" = legacy ]; then
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/support/legacy_api_grants.sql
+          fi
           for migration in supabase/migrations/*.sql; do
             docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$migration"
           done
+        env:
+          API_GRANTS: ${{ matrix.api-grants }}
       - name: Verify database authorization and concurrent recovery writes
         shell: bash
         run: |
