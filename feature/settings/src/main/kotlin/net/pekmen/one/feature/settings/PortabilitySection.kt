@@ -274,6 +274,13 @@ private fun RestoreSuccessCard(report: BackupImportReport) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (report.reminderRefreshFailed) {
+                Text(
+                    text = stringResource(R.string.portability_restore_reminders_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

@@ -97,6 +97,40 @@ class UserPreferencesDataStore(
             markRecoveryChanged(prefs)
         }
     }
+
+    /** Apply the backed-up fields in one snapshot. Null study fields are absent in older archives. */
+    suspend fun restoreBackupPreferences(
+        backup: UserPreferences,
+        weekdayGoals: Map<Int, Int>?,
+        skillTopicIds: Set<String>?
+    ) {
+        require(weekdayGoals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
+        require(skillTopicIds.orEmpty().size <= 100)
+        val rolloverHour = backup.dayRolloverHour.coerceIn(
+            EffectiveDayCalculator.MIN_ROLLOVER_HOUR, EffectiveDayCalculator.MAX_ROLLOVER_HOUR
+        )
+        val customMinutes = backup.defaultCustomMinutes.coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES)
+        dataStore.edit { prefs ->
+            val previousPortable = readPortablePreferences(prefs)
+            prefs[KEY_THEME] = backup.themePreference.name
+            prefs[KEY_DAY_ROLLOVER_HOUR] = rolloverHour
+            prefs[KEY_AUTO_START_BREAKS] = backup.autoStartBreaks
+            prefs[KEY_AUTO_START_NEXT_FOCUS] = backup.autoStartNextFocus
+            prefs[KEY_DEFAULT_CUSTOM_MINUTES] = customMinutes
+            prefs[KEY_ZEN_INTEGRATION_ENABLED] = backup.zenIntegrationEnabled
+            prefs[KEY_ROUTINE_KEYWORD_ENABLED] = backup.routineKeywordEnabled
+            val profileId = backup.selectedProfileId
+            if (profileId == null) {
+                prefs.remove(KEY_SELECTED_PROFILE_ID)
+            } else {
+                prefs[KEY_SELECTED_PROFILE_ID] = profileId
+            }
+            weekdayGoals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
+            skillTopicIds?.let { prefs[SKILL_TOPIC_IDS] = it }
+            if (readPortablePreferences(prefs) != previousPortable) markRecoveryChanged(prefs)
+        }
+    }
+
     val phaseAlerts: Flow<PhaseAlertPreference> = dataStore.data.map {
         PhaseAlertPreference(it[PHASE_SOUND] ?: true, it[PHASE_VIBRATION] ?: true)
     }
@@ -165,7 +199,9 @@ class UserPreferencesDataStore(
         dataStore.edit { it[LAST_CLOUD_SYNC] = wallTime }
     }
 
-    private fun preferencesSnapshot(): Flow<PortableFocusPreferences> = dataStore.data.map { prefs ->
+    private fun preferencesSnapshot(): Flow<PortableFocusPreferences> = dataStore.data.map(::readPortablePreferences)
+
+    private fun readPortablePreferences(prefs: Preferences): PortableFocusPreferences =
         PortableFocusPreferences(
             theme = ThemePreference.entries.firstOrNull { it.name == prefs[KEY_THEME] } ?: ThemePreference.SYSTEM,
             rolloverHour = (prefs[KEY_DAY_ROLLOVER_HOUR] ?: EffectiveDayCalculator.DEFAULT_ROLLOVER_HOUR)
@@ -178,7 +214,6 @@ class UserPreferencesDataStore(
             weekdayGoals = decodeWeekdayGoals(prefs[WEEKDAY_GOALS]),
             skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty()
         )
-    }
 
     private fun markRecoveryChanged(prefs: MutablePreferences) {
         if (account != null && prefs[SETUP_COMPLETED] == true) {

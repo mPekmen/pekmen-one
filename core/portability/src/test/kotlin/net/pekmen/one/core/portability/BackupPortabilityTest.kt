@@ -24,6 +24,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class BackupPortabilityTest {
@@ -80,6 +81,23 @@ class BackupPortabilityTest {
         assertEquals(profileId, prefs.selectedProfileId)
         assertTrue(prefs.autoStartBreaks)
         assertFalse(prefs.zenIntegrationEnabled)
+    }
+
+    @Test
+    fun `reminder refresh failure is reported after restored rows commit`() = runTest {
+        val db = newDb()
+        val store = BackupTestFixtures.newDataStore(tempFolder, this, "reminder_refresh_prefs")
+        val service = BackupPortabilityServiceImpl(db, store, BackupTestFixtures.FixedTimeProvider()) {
+            throw IOException("Synthetic reminder scheduling failure")
+        }
+        val sessionId = UuidV7.generate(BackupTestFixtures.BASE_WALL_MS + 10L)
+        val segmentId = UuidV7.generate(BackupTestFixtures.BASE_WALL_MS + 20L)
+        val archive = BackupTestFixtures.buildLegacyV1Json(BuiltInProfiles.STUDY_ID, sessionId, segmentId)
+
+        val result = service.importJsonArchive(archive) as BackupImportResult.Success
+        assertTrue(result.report.reminderRefreshFailed)
+        assertEquals(sessionId, db.portabilityDao().getSessionsForOwnerOnce(null).single().id)
+        assertEquals(ThemePreference.DARK, store.preferences.first().themePreference)
     }
 
     @Test

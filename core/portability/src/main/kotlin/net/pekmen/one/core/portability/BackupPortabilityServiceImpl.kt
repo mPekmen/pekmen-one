@@ -35,7 +35,7 @@ class BackupPortabilityServiceImpl(
 
     override suspend fun exportJsonArchive(): Result<String> = runSuspendCatching {
         val prefs = preferencesDataStore.preferences.first()
-        val data = loadScopedExportData(prefs.activeOwnerUserId)
+        val data = database.withTransaction { loadScopedExportData(prefs.activeOwnerUserId) }
 
         val profileIds = data.profiles.mapTo(HashSet()) { it.id }
         val subjectIds = data.subjects.mapTo(HashSet()) { it.id }
@@ -73,7 +73,7 @@ class BackupPortabilityServiceImpl(
         BackupOwnershipHelper.validateArchiveOwnership(archive, activeOwner)?.let { return it }
         val normalized = BackupOwnershipHelper.normalizeArchive(archive, activeOwner)
 
-        return try {
+        val restoreFailure = try {
             database.withTransaction {
                 BackupOwnershipHelper.assertNoCrossOwnerCollisions(database, normalized, activeOwner)
                 upsertAllEntities(normalized)
@@ -83,10 +83,9 @@ class BackupPortabilityServiceImpl(
                     activeOwner = activeOwner,
                     nowMs = timeProvider.wallTimeMs()
                 )
-                normalized.preferences?.let { restorePreferencesAtomically(it) }
+                normalized.preferences?.let { applyBackupPreferences(it) }
             }
-            onRestoreCompleted?.invoke()
-            BackupImportResult.Success(normalized.toImportReport())
+            null
         } catch (ce: CancellationException) {
             throw ce
         } catch (err: SQLiteConstraintException) {
@@ -107,7 +106,7 @@ class BackupPortabilityServiceImpl(
         } catch (err: IllegalStateException) {
             BackupImportResult.Failure(
                 BackupValidationError.IO_FAILURE,
-                "Atomic restore rolled back: ${err.message ?: "illegal state"}"
+                "Backup restore could not finish: ${err.message ?: "illegal state"}"
             )
         } catch (err: IllegalArgumentException) {
             BackupImportResult.Failure(
@@ -115,6 +114,16 @@ class BackupPortabilityServiceImpl(
                 "Invalid field value during restore: ${err.message ?: "invalid argument"}"
             )
         }
+        if (restoreFailure != null) return restoreFailure
+
+        val report = normalized.toImportReport().copy(reminderRefreshFailed = !refreshRestoredReminders())
+        return BackupImportResult.Success(report)
+    }
+
+    private suspend fun refreshRestoredReminders(): Boolean = try {
+        runSuspendCatching { onRestoreCompleted?.invoke() }.isSuccess
+    } catch (_: SecurityException) {
+        false
     }
 
     override suspend fun exportSessionsCsv(): Result<String> = runSuspendCatching {
@@ -182,41 +191,21 @@ class BackupPortabilityServiceImpl(
         }
     }
 
-    private suspend fun restorePreferencesAtomically(target: BackupPreferences) {
-        val previous = preferencesDataStore.preferences.first()
-        var committed = false
-        try {
-            applyBackupPreferences(target)
-            committed = true
-        } finally {
-            if (!committed) {
-                runCatching { applyUserPreferences(previous) }
-            }
-        }
-    }
-
     private suspend fun applyBackupPreferences(prefs: BackupPreferences) {
-        preferencesDataStore.setThemePreference(ThemePreference.valueOf(prefs.themePreference))
-        preferencesDataStore.setDayRolloverHour(prefs.dayRolloverHour)
-        preferencesDataStore.setSelectedProfileId(prefs.selectedProfileId)
-        preferencesDataStore.setAutoStartBreaks(prefs.autoStartBreaks)
-        preferencesDataStore.setAutoStartNextFocus(prefs.autoStartNextFocus)
-        preferencesDataStore.setDefaultCustomMinutes(prefs.defaultCustomMinutes)
-        preferencesDataStore.setZenIntegrationEnabled(prefs.zenIntegrationEnabled)
-        preferencesDataStore.setRoutineKeywordEnabled(prefs.routineKeywordEnabled)
-        preferencesDataStore.restoreStudyPreferences(prefs.weekdayGoals, prefs.skillTopicIds)
-    }
-
-    private suspend fun applyUserPreferences(prefs: UserPreferences) {
-        preferencesDataStore.setThemePreference(prefs.themePreference)
-        preferencesDataStore.setDayRolloverHour(prefs.dayRolloverHour)
-        preferencesDataStore.setSelectedProfileId(prefs.selectedProfileId)
-        preferencesDataStore.setAutoStartBreaks(prefs.autoStartBreaks)
-        preferencesDataStore.setAutoStartNextFocus(prefs.autoStartNextFocus)
-        preferencesDataStore.setDefaultCustomMinutes(prefs.defaultCustomMinutes)
-        preferencesDataStore.setZenIntegrationEnabled(prefs.zenIntegrationEnabled)
-        preferencesDataStore.setRoutineKeywordEnabled(prefs.routineKeywordEnabled)
-        preferencesDataStore.restoreStudyPreferences(prefs.weekdayGoals, prefs.skillTopicIds)
+        preferencesDataStore.restoreBackupPreferences(
+            UserPreferences(
+                themePreference = ThemePreference.valueOf(prefs.themePreference),
+                dayRolloverHour = prefs.dayRolloverHour,
+                selectedProfileId = prefs.selectedProfileId,
+                autoStartBreaks = prefs.autoStartBreaks,
+                autoStartNextFocus = prefs.autoStartNextFocus,
+                defaultCustomMinutes = prefs.defaultCustomMinutes,
+                zenIntegrationEnabled = prefs.zenIntegrationEnabled,
+                routineKeywordEnabled = prefs.routineKeywordEnabled
+            ),
+            weekdayGoals = prefs.weekdayGoals,
+            skillTopicIds = prefs.skillTopicIds
+        )
     }
 
     private suspend inline fun <T> runSuspendCatching(crossinline block: suspend () -> T): Result<T> {

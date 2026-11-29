@@ -8,6 +8,7 @@ import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.PortableFocusPreferences
 import net.pekmen.one.core.model.ThemePreference
+import net.pekmen.one.core.model.UserPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +62,37 @@ class UserPreferencesDataStoreTest {
         assertEquals(12, updated.dayRolloverHour)
         assertEquals(true, updated.autoStartBreaks)
         assertEquals(60, updated.defaultCustomMinutes)
+    }
+
+    @Test
+    fun `backup preferences commit once and preserve fields absent from the archive`() = runTest {
+        val file = File(tempFolder.newFolder(), "backup.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val account = AccountId.parse("10000000-0000-4000-8000-000000000001")
+        val repo = UserPreferencesDataStore(store, account)
+        repo.savePersonalSetup(PersonalSetup(completed = true))
+        repo.setWeekdayGoal(DayOfWeek.MONDAY.value, 25)
+        repo.setCustomBreakEnabled(true)
+        val generation = repo.recoveryGeneration.first()
+        val backup = UserPreferences(
+            themePreference = ThemePreference.DARK,
+            dayRolloverHour = 6,
+            autoStartBreaks = true,
+            defaultCustomMinutes = 60
+        )
+
+        repo.restoreBackupPreferences(backup, weekdayGoals = null, skillTopicIds = null)
+        val imported = repo.portablePreferences.first()
+        assertEquals(ThemePreference.DARK, imported.theme)
+        assertEquals(60, imported.customMinutes)
+        assertEquals(6, imported.rolloverHour)
+        assertTrue(imported.autoStartBreaks)
+        assertTrue(imported.customBreakEnabled)
+        assertEquals(mapOf(1 to 25), imported.weekdayGoals)
+        assertEquals(generation + 1, repo.recoveryGeneration.first())
+
+        repo.restoreBackupPreferences(backup, weekdayGoals = null, skillTopicIds = null)
+        assertEquals(generation + 1, repo.recoveryGeneration.first())
     }
 
     @Test

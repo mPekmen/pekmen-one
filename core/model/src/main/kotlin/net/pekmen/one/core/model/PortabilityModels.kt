@@ -13,7 +13,8 @@ data class BackupImportReport(
     val topicsRestored: Int,
     val sessionsRestored: Int,
     val segmentsRestored: Int,
-    val tasksRestored: Int
+    val tasksRestored: Int,
+    val reminderRefreshFailed: Boolean = false
 )
 
 sealed interface BackupImportResult {
