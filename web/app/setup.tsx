@@ -23,9 +23,9 @@ export function Setup({client,owner,onDone}:{client:SupabaseClient;owner:string;
  e.preventDefault();if(busy)return;setError('');const d=Number(daily),w=Number(weekly),u=username.trim().toLowerCase();
  if(!name.trim()||name.trim().length>80||! /^[a-z0-9_]{3,24}$/.test(u)||!purpose.trim()||!categories.length||!Number.isInteger(d)||!Number.isInteger(w)||d<1||d>1440||w<d||w>10080){setError('Bilgilerini ve hedeflerini kontrol et.');return;}
  setBusy(true);
- try{const {data,error}=await client.rpc('pekmen_write_account_recovery_v2',{expected_revision:0,payload:{display_name:name.trim(),username:u,purpose:purpose.trim(),categories,daily_goal_minutes:d,weekly_goal_minutes:w,preferred_profile_id:profile,first_lesson_id:null,focus_preferences:{theme:'SYSTEM',rolloverHour:4,autoStartBreaks:false,autoStartNextFocus:false,customMinutes:45,customBreakEnabled:false,weekdayGoals:{},skillTopicIds:[]}}});
+ try{const {data:identity,error:identityError}=await client.auth.getUser();if(identityError||identity.user?.id!==owner)throw Error('Account changed');const {data,error}=await client.rpc('pekmen_write_account_recovery_v2',{expected_revision:0,payload:{display_name:name.trim(),username:u,purpose:purpose.trim(),categories,daily_goal_minutes:d,weekly_goal_minutes:w,preferred_profile_id:profile,first_lesson_id:null,focus_preferences:{theme:'SYSTEM',rolloverHour:4,autoStartBreaks:false,autoStartNextFocus:false,customMinutes:45,customBreakEnabled:false,weekdayGoals:{},skillTopicIds:[]}}});
  if(error)throw error;
- if(!Array.isArray(data))throw Error('Invalid response');
+ if(!Array.isArray(data)||data.length>1)throw Error('Invalid response');
  if(data.length===1&&data[0].owner_user_id!==owner)throw Error('Invalid owner');
  // Empty result is a concurrent setup; reread rather than overwriting.
  onDone();

@@ -1,5 +1,6 @@
 'use client';
 import {CalendarDays,Settings2,BarChart3,PanelLeftClose,PanelLeftOpen,Search,X,LayoutDashboard, BookOpen, History, RefreshCw, LogOut, ArrowUpRight, Timer, Layers, GraduationCap, Target, ChartNoAxesColumn, ChevronRight, Eye, EyeOff} from 'lucide-react';
+import {isPublicSupabaseKey} from './public-config';
 import {WEB_VERSION} from './version';
 import {motion,useReducedMotion} from 'motion/react';
 import {WeeklyChart} from './weekly-chart';
@@ -34,7 +35,7 @@ export default function Home(){
  const [authMode,setAuthMode]=useState<'login'|'signup'|'forgot'|'reset'>('login');
  const [notice,setNotice]=useState('');
  const [confirmPassword,setConfirmPassword]=useState('');
- const [recoveryAllowed,setRecoveryAllowed]=useState(false);
+ const [recoveryOwner,setRecoveryOwner]=useState<string|null>(null);
  const [callbackPending,setCallbackPending]=useState(false);
  const [session,setSession]=useState<Session|null>(null);
  const [email,setEmail]=useState(''),[password,setPassword]=useState('');
@@ -47,7 +48,7 @@ export default function Home(){
  const exchange=useRef<ReturnType<SupabaseClient['auth']['exchangeCodeForSession']>|null>(null);
  useEffect(()=>{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if(!url||!key){setError('Supabase bağlantısı yapılandırılmadı.');setReady(true);return;}
+  if(!url||!key||!isPublicSupabaseKey(key)){setError('Supabase bağlantısı yapılandırılmadı.');setReady(true);return;}
   let c:SupabaseClient;
   try{c=createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});}catch{setError('Supabase yapılandırması geçersiz.');setReady(true);return;}
   setClient(c);
@@ -58,7 +59,7 @@ export default function Home(){
   if(isCallback){setCallbackPending(true);setAuthMode(purpose==='recovery'?'reset':'login');}
   const {data:{subscription}}=c.auth.onAuthStateChange((_event,s)=>{
    const next=s?.user.id??null;
-   if(owner.current!==next){owner.current=next;setSnapshot(null);setAccountSetup(null);setSetupError(false);setError('');setNotice('');}
+   if(owner.current!==next){owner.current=next;setSnapshot(null);setAccountSetup(null);setSetupError(false);setError('');setNotice('');setRecoveryOwner(null);setPassword('');setConfirmPassword('');}
    setSession(s);setReady(true);
   });
   let active=true;
@@ -70,10 +71,10 @@ export default function Home(){
      const {data,error}=await (exchange.current??=c.auth.exchangeCodeForSession(code));
      if(error||!data.session)throw new Error('Invalid authorization code');
      if(!active)return;
-     if(purpose==='recovery'){setRecoveryAllowed(true);setAuthMode('reset');}
+     if(purpose==='recovery'){setRecoveryOwner(data.session.user.id);setAuthMode('reset');}
      else setNotice('E-posta doğrulandı.');
     }catch{
-     if(active){setRecoveryAllowed(false);setError('Bağlantı geçersiz veya süresi dolmuş. İsteği bağlantıyı açtığın tarayıcıdan yeniden gönder.');}
+     if(active){setRecoveryOwner(null);setError('Bağlantı geçersiz veya süresi dolmuş. İsteği bağlantıyı açtığın tarayıcıdan yeniden gönder.');}
     }finally{
      if(active){window.history.replaceState({},'',window.location.pathname);setCallbackPending(false);}
     }
@@ -128,7 +129,7 @@ export default function Home(){
   return <main className="auth">
   <section className="auth-intro"><div className="wordmark"><span className="mark"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19V5h8a4 4 0 0 1 0 8H9M15 19h4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span> pekmen<span className="accent">/</span>one</div><div className="intro-copy"><span className="eyebrow">PERSONAL WORKSPACE — 01</span><h1>Odağın.<br/>Zamanın.<br/><span className="accent">Senin alanın.</span></h1><p>Öğrenme ve çalışma düzenin, tek bir yerde.</p></div><footer>PEKMEN ONE <span>ANDROID / WEB</span></footer></section>
   <section className="auth-main"><div className="auth-form"><span className="eyebrow">01 / HESAP</span><h2>{titles[authMode]}</h2><p className="muted">{subtitles[authMode]}</p>
-  {authMode==='reset'&&!recoveryAllowed?<div className="form-stack"><p className="error" role="alert">{error||'Geçerli bir şifre sıfırlama bağlantısı gerekli.'}</p><button className="primary" onClick={()=>{changeMode('login');}}>Girişe dön</button></div>:<form className="form-stack" onSubmit={async e=>{
+  {authMode==='reset'&&!(recoveryOwner&&recoveryOwner===session?.user.id)?<div className="form-stack"><p className="error" role="alert">{error||'Geçerli bir şifre sıfırlama bağlantısı gerekli.'}</p><button className="primary" onClick={()=>{changeMode('login');}}>Girişe dön</button></div>:<form className="form-stack" onSubmit={async e=>{
    e.preventDefault();if(!client||busy)return;setError('');setNotice('');
    if((authMode==='signup'||authMode==='reset')&&(password.length<12||password!==confirmPassword)){setError('Şifre en az 12 karakter olmalı ve iki giriş eşleşmeli.');return;}
    setBusy(true);
@@ -145,10 +146,10 @@ export default function Home(){
      const {error}=await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:redirect('recovery')});
      if(error)setError('İstek gönderilemedi. Daha sonra tekrar dene.');
      else setNotice('Bu e-posta için bir hesap varsa sıfırlama bağlantısı gönderildi. Bağlantıyı aynı tarayıcıda aç.');
-    }else if(recoveryAllowed&&session){
-     const {error}=await client.auth.updateUser({password});
+    }else if(recoveryOwner&&session?.user.id===recoveryOwner){
+     const {data:identity,error:identityError}=await client.auth.getUser();if(identityError||identity.user?.id!==recoveryOwner)throw Error('Account changed');const {error}=await client.auth.updateUser({password});
      if(error)setError('Şifre güncellenemedi. Farklı bir şifre dene veya yeni bağlantı iste.');
-     else{setPassword('');setConfirmPassword('');setRecoveryAllowed(false);setAuthMode('login');setNotice('Şifren güncellendi.');}
+     else{setPassword('');setConfirmPassword('');setRecoveryOwner(null);setAuthMode('login');setNotice('Şifren güncellendi.');}
     }
    }catch{setError('Bağlantı kurulamadı.');}finally{setBusy(false);}
   }}>
@@ -156,7 +157,7 @@ export default function Home(){
   {authMode!=='forgot'&&<><div className="auth-field"><div className="auth-field-head"><label htmlFor="auth-password">Şifre</label>{authMode==='login'&&<button type="button" className="auth-link" disabled={busy} onClick={()=>changeMode('forgot')}>Şifremi unuttum</button>}</div><div className="password-label"><input id="auth-password" type={showPassword?'text':'password'} autoComplete={authMode==='login'?'current-password':'new-password'} minLength={authMode==='login'?undefined:12} required value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==='login'?'Şifren':'En az 12 karakter'}/><button type="button" className="password-toggle" aria-label={showPassword?'Şifreyi gizle':'Şifreyi göster'} onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></div>{(authMode==='signup'||authMode==='reset')&&<label>Şifreyi doğrula<input type={showPassword?'text':'password'} autoComplete="new-password" minLength={12} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Şifreyi tekrar gir"/></label>}</>}
   <button className="primary" disabled={!client||busy}>{busy?'İşleniyor…':actions[authMode]}<ArrowUpRight size={18} aria-hidden="true"/></button>
   </form>}
-  {error&&!(authMode==='reset'&&!recoveryAllowed)&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status" className="auth-notice">{notice}</p>}
+  {error&&!(authMode==='reset'&&!(recoveryOwner&&recoveryOwner===session?.user.id))&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status" className="auth-notice">{notice}</p>}
   <div className="auth-note auth-switch">{authMode==='login'?<><span>Henüz hesabın yok mu?</span><button className="auth-link" disabled={busy} onClick={()=>changeMode('signup')}>Hesap oluştur</button></>:authMode!=='reset'?<button className="auth-link" disabled={busy} onClick={()=>changeMode('login')}>Giriş ekranına dön</button>:null}</div></div></section></main>;
  }
 

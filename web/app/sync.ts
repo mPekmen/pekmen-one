@@ -5,7 +5,7 @@ export type Meta={ownerUserId:string;createdAtMs:number;clientUpdatedAtMs:number
 export type Entity={id:string;kind:string;sync:Meta;title?:string;subjectId?:string|null;bookId?:string|null;parentTopicId?:string|null;status?:string;isArchived?:boolean;weeklyGoalMinutes?:number;dailyGoalMinutes?:number;colorHex?:number;sortOrder?:number;author?:string|null;totalPages?:number;currentPage?:number;totalChapters?:number;completedChapters?:number;isCompleted?:boolean;notes?:string|null;dueAtWallMs?:number|null;reminderAtWallMs?:number|null;recurrenceRule?:string;completedAtWallMs?:number|null;priority?:number;actualFocusSec?:number;actualBreakSec?:number;effectiveDayDate?:string;topicId?:string|null;profileId?:string;focusRating?:number|null;reflectionNote?:string|null;customName?:string|null;workMinutes?:number;shortBreakMinutes?:number;longBreakMinutes?:number;cyclesBeforeLongBreak?:number;defaultMode?:string};
 const kinds={learning_subjects:'learning_subject',learning_books:'learning_book',learning_topics:'learning_topic',planner_tasks:'planner_task'} as const;
 export type Table=keyof typeof kinds;
-type Mutation={mutationId:string;entityTable:Table;entityId:string;opType:'UPSERT';baseVersion:number;clientUpdatedAtMs:number;payload:Entity};
+type Mutation={mutationId:string;entityTable:Table;entityId:string;opType:'UPSERT';baseVersion:number;clientUpdatedAtMs:number;payload:Entity;conflict?:true};
 const prefix=(owner:string)=>'pekmen.pending.v1.'+owner+'.';
 export function pending(owner:string):Mutation[]{
  const out:Mutation[]=[];
@@ -22,6 +22,7 @@ export function enqueue(owner:string,table:Table,fields:Partial<Entity>,existing
  localStorage.setItem(key,JSON.stringify(m));changed();return m;
 }
 export async function send(client:SupabaseClient,owner:string,m:Mutation):Promise<'saved'|'conflict'>{
+ if(m.conflict)return 'conflict';
  const {data:identity,error:identityError}=await client.auth.getUser();
  if(identityError||identity.user?.id!==owner||m.payload.sync.ownerUserId!==owner)throw Error('Account changed');
  const {data,error}=await client.rpc('pekmen_sync_push_v1',{request:{mutations:[m]}});const a=data?.results?.[0];
@@ -31,8 +32,15 @@ export async function send(client:SupabaseClient,owner:string,m:Mutation):Promis
  const conflict=!!w&&(w.sync.deletedAtMs!=null||!sameWinningPayload(w as unknown as Record<string,unknown>,m.payload as unknown as Record<string,unknown>));
  const key=prefix(owner)+m.entityId;
  const current=JSON.parse(localStorage.getItem(key)??'null') as Mutation|null;
- if(current?.mutationId===m.mutationId)localStorage.removeItem(key);
+ if(current?.mutationId===m.mutationId){if(conflict)localStorage.setItem(key,JSON.stringify({...current,conflict:true}));else localStorage.removeItem(key);}
  changed();return conflict?'conflict':'saved';
+}
+export function discardConflict(owner:string,m:Mutation){
+ if(m.payload.sync.ownerUserId!==owner||!m.conflict)throw Error('Invalid conflict');
+ const key=prefix(owner)+m.entityId;
+ const current=JSON.parse(localStorage.getItem(key)??'null') as Mutation|null;
+ if(current?.mutationId!==m.mutationId||!current.conflict)throw Error('Conflict changed');
+ localStorage.removeItem(key);changed();
 }
 export async function saveEntity(client:SupabaseClient,owner:string,table:Table,fields:Partial<Entity>,existing?:Entity){
  const m=enqueue(owner,table,fields,existing);
