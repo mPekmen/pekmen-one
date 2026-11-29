@@ -1,2 +1,3 @@
-// Release target; publication is gated by RELEASE_1_1_0.md.
-export const WEB_VERSION = '1.1.0';
+import manifest from '../package.json';
+// Single source of truth for the development build version.
+export const WEB_VERSION = manifest.version;
