@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -86,6 +87,46 @@ class CloudOutboxSyncTest {
         rejectPage = false
         client.repo.triggerSyncNow().getOrThrow()
         assertEquals(CloudSyncPhase.IDLE, client.repo.syncState.first().phase)
+    }
+
+    @Test
+    fun `interrupted pull retains the committed cursor and resumes from the next page`() = runTest {
+        authGateway.registerAccount(
+            CloudTestHarness.ALICE_EMAIL, CloudTestHarness.ALICE_ID, "Alice", CloudTestHarness.ALICE_OTP
+        )
+        val writer = harness.createClient(this)
+        harness.signInClient(writer, CloudTestHarness.ALICE_EMAIL, CloudTestHarness.ALICE_OTP)
+        val now = timeProvider.wallTimeMs()
+        repeat(45) { index ->
+            harness.insertOwnedSubject(
+                writer.db, UuidV7.generate(now + index), CloudTestHarness.ALICE_ID, "Subject $index", now + index
+            )
+        }
+        writer.repo.triggerSyncNow().getOrThrow()
+        assertEquals(45, server.statsForUser(CloudTestHarness.ALICE_ID).totalRows)
+
+        val table = SyncEntityTable.LEARNING_SUBJECTS.tableName
+        val subjectRequests = mutableListOf<SyncPullRequest>()
+        val remote = object : SyncRemoteGateway by server {
+            override suspend fun pullDeltas(accessToken: String, request: SyncPullRequest): Result<SyncPullResponse> {
+                if (request.entityTable == table) {
+                    subjectRequests += request
+                    if (subjectRequests.size == 2) return Result.failure(IOException("Synthetic connection loss"))
+                }
+                return server.pullDeltas(accessToken, request)
+            }
+        }
+        val reader = harness.createClient(this, remoteGateway = remote)
+        harness.signInClient(reader, CloudTestHarness.ALICE_EMAIL, CloudTestHarness.ALICE_OTP)
+        assertTrue(reader.repo.triggerSyncNow().isFailure)
+
+        val subjects = reader.db.learningDao().observeActiveSubjectsByOwner(CloudTestHarness.ALICE_ID)
+        assertEquals(20, subjects.first().size)
+        val checkpoint = requireNotNull(reader.db.syncOutboxDao().getCursor(table))
+        assertEquals(checkpoint.lastEntityId, subjectRequests.last().afterEntityId)
+        assertEquals(25, reader.repo.triggerSyncNow().getOrThrow())
+        assertEquals(subjectRequests[1], subjectRequests[2])
+        assertEquals(45, subjects.first().map { it.id }.distinct().size)
     }
 
     @Test
