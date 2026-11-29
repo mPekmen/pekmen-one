@@ -3,9 +3,9 @@ import {useState,useEffect} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export const STUDY='01900000-0000-7000-8000-000000000001';
 const profiles=[{id:STUDY,label:'Çalışma'},{id:'01900000-0000-7000-8000-000000000002',label:'İş'},{id:'01900000-0000-7000-8000-000000000003',label:'Uyku'},{id:'01900000-0000-7000-8000-000000000004',label:'Kişisel'}];
-export type Recovery={owner_user_id:string;revision:number;display_name:string;username:string;daily_goal_minutes:number;weekly_goal_minutes:number;preferred_profile_id:string;focus_preferences?:{rolloverHour?:number}|null};
+export type Recovery={owner_user_id:string;revision:number;display_name:string;username:string;daily_goal_minutes:number;weekly_goal_minutes:number;preferred_profile_id:string;purpose:string;categories:string[];first_lesson_id?:string|null;focus_preferences?:{rolloverHour?:number;theme?:string;autoStartBreaks?:boolean;autoStartNextFocus?:boolean;customMinutes?:number;customBreakEnabled?:boolean;weekdayGoals?:Record<string,number>;skillTopicIds?:string[]}|null};
 export async function readRecovery(client:SupabaseClient,owner:string,signal:AbortSignal):Promise<Recovery|null>{
- const {data,error}=await client.from('pekmen_account_recovery').select('owner_user_id,revision,display_name,username,daily_goal_minutes,weekly_goal_minutes,preferred_profile_id,focus_preferences').eq('owner_user_id',owner).abortSignal(signal).maybeSingle();
+ const {data,error}=await client.from('pekmen_account_recovery').select('owner_user_id,revision,display_name,username,daily_goal_minutes,weekly_goal_minutes,preferred_profile_id,purpose,categories,first_lesson_id,focus_preferences').eq('owner_user_id',owner).abortSignal(signal).maybeSingle();
  if(error)throw error;
  if(data&&(data.owner_user_id!==owner||!Number.isSafeInteger(data.revision)||data.revision<1))throw Error('Invalid recovery');
  return data as Recovery|null;
