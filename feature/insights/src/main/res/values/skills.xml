@@ -1,4 +1,5 @@
 <resources>
     <string name="insights_skill_title">Skill practice · least practiced first</string>
     <string name="insights_skill_unpracticed">%1$s · No focus time in this period</string>
+    <string name="insights_skill_history">Total net focus %1$s · Last practiced %2$s</string>
 </resources>

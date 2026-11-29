@@ -83,6 +83,13 @@ class FocusHistoryRepositoryImpl(
         }
     }
 
+    override fun observeTopicPractice(throughDate: LocalDate): Flow<Map<String, TopicPracticeHistory>> =
+        ownerUserIdFlow.flatMapLatest { ownerId ->
+            accountSessionDao.observeTopicPractice(throughDate.toString(), ownerId).map { rows ->
+                rows.associate { it.topicId to TopicPracticeHistory(it.focusSeconds, LocalDate.parse(it.lastDay)) }
+            }
+        }
+
     override suspend fun updateCompletedSession(
         sessionId: String,
         newFocusSeconds: Long,

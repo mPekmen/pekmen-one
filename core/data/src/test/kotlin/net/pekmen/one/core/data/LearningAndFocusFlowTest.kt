@@ -121,6 +121,9 @@ class LearningAndFocusFlowTest {
         bundle.dataStore.setActiveOwnerUserId(owner)
         val (subjectId, bookId, topicId) = seedAlmancaSetup(bundle)
         runLinked25MinPomodoro(bundle, subjectId, bookId, topicId)
+        val topicPractice = bundle.history.observeTopicPractice(today).first()
+        assertEquals(mapOf(topicId to TopicPracticeHistory(1500L, today)), topicPractice)
+        assertTrue(bundle.history.observeTopicPractice(today.minusDays(1L)).first().isEmpty())
         val original = requireNotNull(bundle.database.learningDao().getSubjectById(subjectId))
 
         bundle.learning.setSubjectArchived(subjectId, true).getOrThrow()
@@ -143,6 +146,7 @@ class LearningAndFocusFlowTest {
 
         bundle.dataStore.setActiveOwnerUserId("other-account")
         assertTrue(bundle.learning.observeSubjects(archived = true).first().isEmpty())
+        assertTrue(bundle.history.observeTopicPractice(today).first().isEmpty())
         assertTrue(bundle.learning.setSubjectArchived(subjectId, false).isFailure)
         bundle.dataStore.setActiveOwnerUserId(owner)
         bundle.learning.setSubjectArchived(subjectId, false).getOrThrow()

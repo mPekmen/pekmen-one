@@ -88,6 +88,7 @@ interface FocusHistoryRepository {
     fun observeWeeklySummary(anchorDate: LocalDate): Flow<WeeklyFocusSummary>
     fun observeCompletedInPeriod(start: LocalDate, end: LocalDate): Flow<List<CompletedSessionItem>>
     fun observeRecentCompletedSessions(limit: Int = 60): Flow<List<CompletedSessionItem>>
+    fun observeTopicPractice(throughDate: LocalDate): Flow<Map<String, TopicPracticeHistory>>
 
     suspend fun updateCompletedSession(
         sessionId: String,
@@ -101,3 +102,5 @@ interface FocusHistoryRepository {
     suspend fun logRetroactiveSession(request: RetroactiveSessionRequest): Result<FocusSession>
     suspend fun softDeleteSession(sessionId: String)
 }
+
+data class TopicPracticeHistory(val focusSeconds: Long, val lastDay: LocalDate)

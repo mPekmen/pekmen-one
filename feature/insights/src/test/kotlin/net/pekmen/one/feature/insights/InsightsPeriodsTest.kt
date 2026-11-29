@@ -1,6 +1,7 @@
 package net.pekmen.one.feature.insights
 
 import net.pekmen.one.core.data.CompletedSessionItem
+import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.model.BuiltInProfileSlug
 import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.CalendarOccurrence
@@ -20,6 +21,17 @@ class InsightsPeriodsTest {
         val untracked = fixture.copy(session = fixture.session.copy(topicId = "other"))
         val stats = skillPractice(listOf(untracked, practiced), mapOf("reading" to "Reading", "writing" to "Writing"))
         assertEquals(listOf(SkillPractice("writing", "Writing", 0), SkillPractice("reading", "Reading", 600)), stats)
+    }
+
+    @Test
+    fun skillHistoryRemainsVisibleWhenTheSelectedPeriodHasNoPractice() {
+        val date = LocalDate.of(2026, 11, 27)
+        val history = TopicPracticeHistory(900L, date.minusDays(3L))
+        val summary = periodSummary(
+            InsightsPeriod.DAY, date, date, emptyList(), goalMinutes = 0,
+            skills = mapOf("reading" to "Reading"), skillHistory = mapOf("reading" to history)
+        )
+        assertEquals(listOf(SkillPractice("reading", "Reading", 0L, history)), summary.skills)
     }
 
     @Test

@@ -66,6 +66,15 @@ interface AccountSessionDao {
         ownerUserId: String?
     ): Flow<List<FocusSessionWithProfile>>
 
+    @Query(
+        "SELECT topic_id AS topicId, SUM(actual_focus_sec) AS focusSeconds, MAX(effective_day_date) AS lastDay " +
+            "FROM focus_sessions WHERE topic_id IS NOT NULL AND deleted_at_ms IS NULL " +
+            "AND status = 'COMPLETED' AND actual_focus_sec > 0 AND effective_day_date <= :throughDate " +
+            "AND ((:ownerUserId IS NULL AND owner_user_id IS NULL) OR owner_user_id = :ownerUserId) " +
+            "GROUP BY topic_id"
+    )
+    fun observeTopicPractice(throughDate: String, ownerUserId: String?): Flow<List<TopicPracticeRow>>
+
     @Transaction
     @Query(
         "SELECT * FROM focus_sessions " +
@@ -87,3 +96,5 @@ interface AccountSessionDao {
     )
     fun observeActiveProfilesByOwner(ownerUserId: String?): Flow<List<FocusProfileEntity>>
 }
+
+data class TopicPracticeRow(val topicId: String, val focusSeconds: Long, val lastDay: String)

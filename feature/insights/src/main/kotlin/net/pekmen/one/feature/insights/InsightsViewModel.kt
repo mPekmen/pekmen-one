@@ -17,6 +17,7 @@ import net.pekmen.one.core.data.FocusProfileRepository
 import net.pekmen.one.core.data.LearningRepository
 import net.pekmen.one.core.data.RetroactiveSessionRequest
 import net.pekmen.one.core.data.SystemDiagnosticsRepository
+import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.data.UserPreferencesRepository
 import net.pekmen.one.core.model.DailyFocusSummary
 import net.pekmen.one.core.model.EffectiveDayCalculator
@@ -81,14 +82,16 @@ class InsightsViewModel(
         combine(
             historyRepository.observeCompletedInPeriod(start, today),
             learningRepository?.observeTopics() ?: flowOf(emptyList()),
-            learningRepository?.observeSubjects() ?: flowOf(emptyList())
-        ) { sessions, topics, activeSubjects ->
+            learningRepository?.observeSubjects() ?: flowOf(emptyList()),
+            if (prefs.skillTopicIds.isEmpty()) flowOf(emptyMap<String, TopicPracticeHistory>())
+            else historyRepository.observeTopicPractice(today)
+        ) { sessions, topics, activeSubjects, practice ->
             val activeSubjectIds = activeSubjects.mapTo(HashSet()) { it.id }
             val practicedTopicIds = sessions.mapNotNullTo(HashSet()) { it.session.topicId }
             val skills = topics.filter {
                 it.id in prefs.skillTopicIds && (it.subjectId in activeSubjectIds || it.id in practicedTopicIds)
             }.associate { it.id to it.title }
-            periodSummary(period, start, today, sessions, goal, skills)
+            periodSummary(period, start, today, sessions, goal, skills, practice)
         }
     }
 

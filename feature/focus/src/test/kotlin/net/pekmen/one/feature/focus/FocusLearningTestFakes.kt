@@ -9,6 +9,7 @@ import net.pekmen.one.core.data.RetroactiveSessionRequest
 import net.pekmen.one.core.data.SaveProfileRequest
 import net.pekmen.one.core.data.SystemDiagnostics
 import net.pekmen.one.core.data.SystemDiagnosticsRepository
+import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.DailyFocusSummary
 import net.pekmen.one.core.model.FocusProfile
@@ -36,6 +37,9 @@ internal class FakeHistoryRepo : FocusHistoryRepository {
 
     override fun observeRecentCompletedSessions(limit: Int): Flow<List<CompletedSessionItem>> =
         flowOf(emptyList())
+
+    override fun observeTopicPractice(throughDate: LocalDate): Flow<Map<String, TopicPracticeHistory>> =
+        flowOf(emptyMap())
 
     override suspend fun updateCompletedSession(
         sessionId: String,

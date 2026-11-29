@@ -12,10 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.pekmen.one.core.data.CompletedSessionItem
+import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.model.BuiltInProfileSlug
 import java.time.DayOfWeek
@@ -41,7 +43,12 @@ data class InsightsPeriodSummary(
 )
 
 data class CalendarFocusComparison(val plannedSeconds: Long, val actualSeconds: Long)
-data class SkillPractice(val id: String, val title: String, val focusSeconds: Long)
+data class SkillPractice(
+    val id: String,
+    val title: String,
+    val focusSeconds: Long,
+    val history: TopicPracticeHistory? = null
+)
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
     InsightsPeriod.DAY -> today
@@ -55,7 +62,8 @@ internal fun periodSummary(
     end: LocalDate,
     rows: List<CompletedSessionItem>,
     goalMinutes: Int,
-    skills: Map<String, String> = emptyMap()
+    skills: Map<String, String> = emptyMap(),
+    skillHistory: Map<String, TopicPracticeHistory> = emptyMap()
 ): InsightsPeriodSummary {
     val sessions = rows.filter { it.session.effectiveDayDate in start..end }
     return InsightsPeriodSummary(
@@ -71,14 +79,18 @@ internal fun periodSummary(
             .groupBy({ it.first }, { it.second }).mapValues { (_, durations) -> durations.sum() },
         goalMinutes = goalMinutes,
         calendarFocus = calendarComparison(sessions),
-        skills = skillPractice(sessions, skills)
+        skills = skillPractice(sessions, skills, skillHistory)
     )
 }
 
-internal fun skillPractice(rows: List<CompletedSessionItem>, skills: Map<String, String>): List<SkillPractice> {
+internal fun skillPractice(
+    rows: List<CompletedSessionItem>,
+    skills: Map<String, String>,
+    history: Map<String, TopicPracticeHistory> = emptyMap()
+): List<SkillPractice> {
     val totals = rows.mapNotNull { row -> row.session.topicId?.let { it to row.session.actualFocusSec } }
         .groupBy({ it.first }, { it.second }).mapValues { (_, seconds) -> seconds.sum() }
-    return skills.map { (id, title) -> SkillPractice(id, title, totals[id] ?: 0L) }
+    return skills.map { (id, title) -> SkillPractice(id, title, totals[id] ?: 0L, history[id]) }
         .sortedWith(compareBy(SkillPractice::focusSeconds, SkillPractice::title, SkillPractice::id))
 }
 
@@ -118,6 +130,7 @@ internal fun InsightsPeriodCard(
                 }
             }
             val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(LocalConfiguration.current.locales[0])
             Text(
                 stringResource(R.string.insights_period_dates, summary.start.format(format), summary.end.format(format))
             )
@@ -139,7 +152,7 @@ internal fun InsightsPeriodCard(
                     PekmenFormatters.formatHumanDuration(context, calendar.actualSeconds)
                 ))
             }
-            SkillPracticeRows(summary.skills)
+            SkillPracticeRows(summary.skills, format)
             summary.categorySeconds.entries.sortedByDescending { it.value }.forEach { (category, seconds) ->
                 val name = when (category) {
                     BuiltInProfileSlug.STUDY -> R.string.insights_category_study
@@ -158,12 +171,25 @@ internal fun InsightsPeriodCard(
 }
 
 @Composable
-private fun SkillPracticeRows(skills: List<SkillPractice>) {
+private fun SkillPracticeRows(skills: List<SkillPractice>, dateFormat: DateTimeFormatter) {
     if (skills.isEmpty()) return
+    val context = LocalContext.current
     Text(stringResource(R.string.insights_skill_title), style = MaterialTheme.typography.titleMedium)
     skills.forEach { skill ->
-        if (skill.focusSeconds == 0L) Text(stringResource(R.string.insights_skill_unpracticed, skill.title))
-        else PeriodValue(skill.title, skill.focusSeconds)
+        Column {
+            if (skill.focusSeconds == 0L) Text(stringResource(R.string.insights_skill_unpracticed, skill.title))
+            else PeriodValue(skill.title, skill.focusSeconds)
+            skill.history?.let { practice ->
+                Text(
+                    stringResource(
+                        R.string.insights_skill_history,
+                        PekmenFormatters.formatHumanDuration(context, practice.focusSeconds),
+                        practice.lastDay.format(dateFormat)
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 
