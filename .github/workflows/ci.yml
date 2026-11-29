@@ -45,6 +45,10 @@ jobs:
       - name: Test the Android smoke artifact gate
         run: python3 -B scripts/test_smoke_debug_startup.py
 
+      - name: Test staging harness preflight offline
+        shell: pwsh
+        run: ./scripts/test-staging-recovery-offline.ps1
+
       - name: Run Detekt static analysis
         run: ./gradlew detekt --stacktrace
 
@@ -79,7 +83,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        api-grants: [explicit, legacy]
+        api_grants: [explicit, legacy]
     services:
       postgres:
         image: postgres:18
@@ -106,7 +110,7 @@ jobs:
             docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$migration"
           done
         env:
-          API_GRANTS: ${{ matrix.api-grants }}
+          API_GRANTS: ${{ matrix.api_grants }}
       - name: Verify database authorization and concurrent recovery writes
         shell: bash
         run: |

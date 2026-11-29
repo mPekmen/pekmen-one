@@ -17,11 +17,14 @@ if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$' -or !$tokenA -or !$tokenB -
 }
 $root = $StagingUrl.GetLeftPart([System.UriPartial]::Authority)
 
-function Invoke-Check([string]$Label, [string]$Method, [string]$Path, [string]$Token, $Body, [int[]]$Expected) {
+function Invoke-Check(
+    [string]$Label, [string]$Method, [string]$Path, [string]$Token, $Body, [int[]]$Expected,
+    [ValidateSet('rest', 'auth')][string]$Api = 'rest'
+) {
     $headers = @{ apikey = $key }
     if ($Token) { $headers.Authorization = "Bearer $Token" }
     $request = @{
-        Uri = "$root/rest/v1/$Path"; Method = $Method; Headers = $headers
+        Uri = "$root/$Api/v1/$Path"; Method = $Method; Headers = $headers
         SkipHttpErrorCheck = $true; MaximumRedirection = 0; TimeoutSec = 15
     }
     if ($null -ne $Body) { $request.ContentType = 'application/json'; $request.Body = $Body }
@@ -37,6 +40,16 @@ function Invoke-Check([string]$Label, [string]$Method, [string]$Path, [string]$T
     return $result.Content
 }
 
+$identityA = Invoke-Check 'Fixture A identity' GET 'user' $tokenA $null @(200) -Api auth
+$identityB = Invoke-Check 'Fixture B identity' GET 'user' $tokenB $null @(200) -Api auth
+$owner = [Guid]::Empty
+$otherOwner = [Guid]::Empty
+if (![Guid]::TryParseExact(($identityA | ConvertFrom-Json).id, 'D', [ref]$owner) -or
+    ![Guid]::TryParseExact(($identityB | ConvertFrom-Json).id, 'D', [ref]$otherOwner) -or
+    $owner -eq [Guid]::Empty -or $otherOwner -eq [Guid]::Empty -or $owner -eq $otherOwner) {
+    throw 'Use two independent synthetic staging accounts.'
+}
+
 $fixture = @{
     display_name = 'Synthetic staging A'; username = 'fixture_alpha'; purpose = 'Study'; categories = @('STUDY')
     daily_goal_minutes = 30; weekly_goal_minutes = 150; preferred_profile_id = '01900000-0000-7000-8000-000000000001'
@@ -46,12 +59,16 @@ $fixture = @{
     }
 }
 $create = @{ expected_revision = 0; payload = $fixture } | ConvertTo-Json -Depth 6 -Compress
-$ready = Invoke-Check 'Authenticated capabilities' POST 'rpc/pekmen_sync_capabilities_v1' $tokenA '{}' @(200)
-if (($ready | ConvertFrom-Json).preferencesVersion -ne 2) { throw 'Unexpected staging preference schema.' }
+$ready = (Invoke-Check 'Authenticated capabilities' POST 'rpc/pekmen_sync_capabilities_v1' $tokenA '{}' @(200)) |
+    ConvertFrom-Json
+if ($ready.protocolVersion -ne 1 -or $ready.recoveryWriteVersion -ne 2 -or $ready.preferencesVersion -ne 2) {
+    throw 'Unexpected staging protocol or recovery schema.'
+}
 $new = Invoke-Check 'First synthetic recovery write' POST 'rpc/pekmen_write_account_recovery_v2' $tokenA $create @(200)
 $rows = @($new | ConvertFrom-Json)
-if ($rows.Count -ne 1 -or !$rows[0].owner_user_id) { throw 'Use an unused synthetic fixture A account.' }
-$owner = $rows[0].owner_user_id
+if ($rows.Count -ne 1 -or $rows[0].owner_user_id -ne $owner.ToString('D') -or $rows[0].revision -ne 2) {
+    throw 'Expected the first recovery revision for the verified fixture A account.'
+}
 $table = 'pekmen_account_recovery'
 $record = "$($table)?owner_user_id=eq.$owner"
 $empty = Invoke-Check 'Cross-account recovery read' GET $record $tokenB $null @(200)
