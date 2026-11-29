@@ -1,4 +1,5 @@
 'use client';
+import {sameWinningPayload} from './domain';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export type Meta={ownerUserId:string;createdAtMs:number;clientUpdatedAtMs:number;serverUpdatedAtMs?:number|null;deletedAtMs?:number|null;version:number};
 export type Entity={id:string;kind:string;sync:Meta;title?:string;subjectId?:string|null;bookId?:string|null;parentTopicId?:string|null;status?:string;isArchived?:boolean;weeklyGoalMinutes?:number;dailyGoalMinutes?:number;colorHex?:number;sortOrder?:number;author?:string|null;totalPages?:number;currentPage?:number;totalChapters?:number;completedChapters?:number;isCompleted?:boolean;notes?:string|null;dueAtWallMs?:number|null;reminderAtWallMs?:number|null;recurrenceRule?:string;completedAtWallMs?:number|null;priority?:number;actualFocusSec?:number;actualBreakSec?:number;effectiveDayDate?:string;topicId?:string|null;profileId?:string;focusRating?:number|null;reflectionNote?:string|null;customName?:string|null;workMinutes?:number;shortBreakMinutes?:number;longBreakMinutes?:number;cyclesBeforeLongBreak?:number;defaultMode?:string};
@@ -27,7 +28,7 @@ export async function send(client:SupabaseClient,owner:string,m:Mutation):Promis
  if(error||a?.accepted!==true||a.mutationId!==m.mutationId||a.entityId!==m.entityId||a.entityTable!==m.entityTable)throw Error('Unconfirmed write');
  const w=a.winningPayload as Entity|null|undefined;
  if(w&&(w.id!==m.entityId||w.sync?.ownerUserId!==owner))throw Error('Invalid acknowledgement');
- const conflict=!!w&&(w.sync.deletedAtMs!=null||Object.entries(m.payload).some(([k,v])=>k!=='sync'&&(w as unknown as Record<string,unknown>)[k]!==v));
+ const conflict=!!w&&(w.sync.deletedAtMs!=null||!sameWinningPayload(w as unknown as Record<string,unknown>,m.payload as unknown as Record<string,unknown>));
  const key=prefix(owner)+m.entityId;
  const current=JSON.parse(localStorage.getItem(key)??'null') as Mutation|null;
  if(current?.mutationId===m.mutationId)localStorage.removeItem(key);
