@@ -95,8 +95,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      TEST_POSTGRES: ${{ job.services.postgres.id }}
     steps:
       - uses: actions/checkout@v4
       - name: Prepare a disposable database and apply all migrations
@@ -117,8 +115,11 @@ jobs:
           done
         env:
           API_GRANTS: ${{ matrix.api_grants }}
+          TEST_POSTGRES: ${{ job.services.postgres.id }}
       - name: Verify database authorization and concurrent recovery writes
         shell: bash
+        env:
+          TEST_POSTGRES: ${{ job.services.postgres.id }}
         run: |
           for fixture in supabase/tests/*.sql supabase/tests/concurrency/seed_recovery.sql; do
             docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$fixture"
