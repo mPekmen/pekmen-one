@@ -47,3 +47,25 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .one-select-viewport{padding:5px}.one-select-option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:36px;padding:8px 10px;border-radius:6px;font-size:13px;cursor:default;outline:none;user-select:none}.one-select-option[data-highlighted]{background:var(--surface-raised)}.one-select-option[data-state=checked]{color:var(--accent);font-weight:600}.one-select-option[data-disabled]{opacity:.45}.one-select-option svg{flex-shrink:0}.one-select-scroll{display:grid;place-items:center;height:24px;color:var(--muted)}@keyframes one-menu-in{from{opacity:0;transform:scale(.98) translateY(-3px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .settings-workspace{max-width:980px;margin-left:auto;margin-right:auto}.settings-card{padding:26px 30px}.settings-email{font-size:13px;margin-top:5px}.settings-form{max-width:none;gap:24px}.settings-group{display:grid;gap:14px;border:0;border-bottom:1px solid var(--line);padding:0 0 22px;margin:0;min-width:0}.settings-group legend{font-size:15px;font-weight:650;color:var(--text);margin-bottom:8px}.settings-group>p{font-size:13px}.settings-group .setup-goals{gap:18px}.settings-save{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.settings-save p{font-size:12px}.settings-save .primary{min-width:148px;justify-content:center}.module-form input:not([type=hidden]),.focus-settings input:not([type=hidden]){min-height:var(--control-height);font-weight:500}.setup-options input[type=checkbox]{min-height:0;accent-color:var(--accent);width:16px;height:16px}.setup-options label{cursor:pointer}.goal-remaining{margin-top:20px}.detail-row strong{overflow-wrap:anywhere}.section-title h2{line-height:1.4}.topbar{z-index:4}
 @media(max-width:800px){.settings-card{padding:18px}.settings-form .setup-goals{grid-template-columns:1fr}.settings-save .primary{width:100%}.settings-workspace{max-width:100%}.calendar-grid{overflow-x:auto}.calendar-cell{min-width:0}}@media(prefers-reduced-motion:reduce){.one-select-menu,.one-select svg{animation:none!important;transition:none!important}}
+
+/* Compact desktop focus workspace — controls fit together, not a long settings form. */
+.focus-layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px;margin-top:22px}
+.focus-main,.focus-settings{min-width:0;margin-bottom:0;padding:22px}
+.focus-main{display:flex;flex-direction:column;align-items:center;min-height:0}
+.focus-main>.section-title{width:100%;margin-bottom:0}
+.focus-modes{margin:22px auto 0}
+.focus-clock{font-size:clamp(40px,5.2vw,82px);line-height:1.12;margin-top:26px;letter-spacing:-.055em}
+.focus-status{margin-top:8px}.focus-actions{margin-top:22px}
+.focus-main .focus-totals{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--line);padding:16px 0 0;margin-top:24px;text-align:left}
+.focus-main .focus-totals span{display:grid;gap:5px;padding:0 16px}
+.focus-main .focus-totals span:first-child{padding-left:0;border-right:1px solid var(--line)}
+.focus-main .focus-totals strong{font-size:20px;letter-spacing:-.025em}
+.focus-settings{display:block}.focus-settings>.section-title{margin-bottom:18px}
+.focus-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.focus-fields>label{min-width:0;gap:6px;font-size:12px}
+.focus-fields .focus-field-wide{grid-column:1/-1}
+.focus-fields input:not([type=hidden]),.focus-fields .one-select{min-height:40px;padding:9px 11px}
+.focus-storage-note{border-top:1px solid var(--line);padding-top:12px;margin-top:16px;font-size:12px;line-height:1.5}
+.focus-review{width:100%}.focus-main .auth-notice,.focus-main .error{width:100%;overflow-wrap:anywhere}
+@media(max-width:950px){.focus-layout{grid-template-columns:1fr}.focus-clock{font-size:clamp(44px,10vw,76px)}}
+@media(max-width:480px){.focus-main,.focus-settings{padding:16px}.focus-fields{gap:12px 8px}.focus-fields .one-select{padding-inline:8px}.focus-modes button{padding:8px 10px}.focus-main .focus-totals strong{font-size:17px}}
