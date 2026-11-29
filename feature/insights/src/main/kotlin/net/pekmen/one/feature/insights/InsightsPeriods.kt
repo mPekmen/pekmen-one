@@ -20,6 +20,7 @@ import net.pekmen.one.core.data.CompletedSessionItem
 import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.model.BuiltInProfileSlug
+import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -47,7 +48,8 @@ data class SkillPractice(
     val id: String,
     val title: String,
     val focusSeconds: Long,
-    val history: TopicPracticeHistory? = null
+    val history: TopicPracticeHistory? = null,
+    val periodShare: Double? = null
 )
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
@@ -88,9 +90,16 @@ internal fun skillPractice(
     skills: Map<String, String>,
     history: Map<String, TopicPracticeHistory> = emptyMap()
 ): List<SkillPractice> {
-    val totals = rows.mapNotNull { row -> row.session.topicId?.let { it to row.session.actualFocusSec } }
+    val totals = rows.mapNotNull { row ->
+        row.session.topicId?.takeIf(skills::containsKey)?.let { it to row.session.actualFocusSec }
+    }
         .groupBy({ it.first }, { it.second }).mapValues { (_, seconds) -> seconds.sum() }
-    return skills.map { (id, title) -> SkillPractice(id, title, totals[id] ?: 0L, history[id]) }
+    val totalTrackedSeconds = totals.values.sum().takeIf { it > 0 }
+    return skills.map { (id, title) ->
+        val focusSeconds = totals[id] ?: 0L
+        val share = totalTrackedSeconds?.let { focusSeconds.toDouble() / it }
+        SkillPractice(id, title, focusSeconds, history[id], share)
+    }
         .sortedWith(compareBy(SkillPractice::focusSeconds, SkillPractice::title, SkillPractice::id))
 }
 
@@ -174,11 +183,21 @@ internal fun InsightsPeriodCard(
 private fun SkillPracticeRows(skills: List<SkillPractice>, dateFormat: DateTimeFormatter) {
     if (skills.isEmpty()) return
     val context = LocalContext.current
+    val percentFormat = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0])
     Text(stringResource(R.string.insights_skill_title), style = MaterialTheme.typography.titleMedium)
     skills.forEach { skill ->
         Column {
-            if (skill.focusSeconds == 0L) Text(stringResource(R.string.insights_skill_unpracticed, skill.title))
-            else PeriodValue(skill.title, skill.focusSeconds)
+            val share = skill.periodShare
+            if (share == null || skill.focusSeconds == 0L) {
+                Text(stringResource(R.string.insights_skill_unpracticed, skill.title))
+            } else {
+                Text(stringResource(
+                    R.string.insights_skill_period_share,
+                    skill.title,
+                    PekmenFormatters.formatHumanDuration(context, skill.focusSeconds),
+                    percentFormat.format(share)
+                ))
+            }
             skill.history?.let { practice ->
                 Text(
                     stringResource(

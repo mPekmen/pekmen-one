@@ -15,12 +15,20 @@ import java.time.LocalDate
 
 class InsightsPeriodsTest {
     @Test
-    fun skillTotalsDoNotMixTopicsAndShowTheUnpracticedSkillFirst() {
+    fun skillDistributionUsesOnlyTrackedTopicsAndShowsUnpracticedSkillsFirst() {
         val fixture = row(LocalDate.of(2026, 11, 27))
         val practiced = fixture.copy(session = fixture.session.copy(topicId = "reading"))
+        val writing = fixture.copy(session = fixture.session.copy(topicId = "writing", actualFocusSec = 200L))
         val untracked = fixture.copy(session = fixture.session.copy(topicId = "other"))
-        val stats = skillPractice(listOf(untracked, practiced), mapOf("reading" to "Reading", "writing" to "Writing"))
-        assertEquals(listOf(SkillPractice("writing", "Writing", 0), SkillPractice("reading", "Reading", 600)), stats)
+        val stats = skillPractice(
+            listOf(untracked, practiced, writing),
+            mapOf("reading" to "Reading", "writing" to "Writing", "speaking" to "Speaking")
+        )
+        assertEquals(listOf(
+            SkillPractice("speaking", "Speaking", 0L, periodShare = 0.0),
+            SkillPractice("writing", "Writing", 200L, periodShare = 0.25),
+            SkillPractice("reading", "Reading", 600L, periodShare = 0.75)
+        ), stats)
     }
 
     @Test

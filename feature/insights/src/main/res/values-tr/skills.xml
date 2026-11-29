@@ -2,4 +2,5 @@
     <string name="insights_skill_title">Beceri çalışması · en az çalışılandan başlayarak</string>
     <string name="insights_skill_unpracticed">%1$s · Bu dönemde odak süresi yok</string>
     <string name="insights_skill_history">Toplam net odak %1$s · Son çalışma %2$s</string>
+    <string name="insights_skill_period_share">%1$s · %2$s · İzlenen beceri süresinin %3$s</string>
 </resources>
