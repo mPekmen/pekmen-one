@@ -5,7 +5,7 @@ INSERT INTO auth.users (id) VALUES
     ('10000000-0000-4000-8000-000000000001'),
     ('20000000-0000-4000-8000-000000000002');
 
-SELECT set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000002"}', true);
 INSERT INTO public.learning_subjects (
     id, title, color_hex, daily_goal_minutes, weekly_goal_minutes,
     owner_user_id, created_at_ms, client_updated_at_ms, server_updated_at_ms
@@ -20,7 +20,7 @@ INSERT INTO public.learning_topics (
 );
 
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001"}', true);
 SELECT revision FROM public.pekmen_write_account_recovery_v2(0, '{
     "display_name":"Synthetic Alpha","username":"fixture_alpha","purpose":"Study","categories":["STUDY"],
     "daily_goal_minutes":30,"weekly_goal_minutes":150,"preferred_profile_id":"01900000-0000-7000-8000-000000000001",
@@ -28,7 +28,7 @@ SELECT revision FROM public.pekmen_write_account_recovery_v2(0, '{
       "autoStartNextFocus":false,"customMinutes":65,"customBreakEnabled":true,"weekdayGoals":{"1":25}}
 }');
 
-SELECT set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000002"}', true);
 DO $$
 BEGIN
     IF EXISTS (SELECT FROM public.pekmen_account_recovery) THEN
@@ -58,7 +58,7 @@ BEGIN
 END;
 $$;
 
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001"}', true);
 DO $$
 DECLARE
     changed integer;

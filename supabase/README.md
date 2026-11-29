@@ -11,7 +11,11 @@ Pekmen One keeps personal data in account-scoped local storage. Cloud networking
 - **Conflict comparator**: `public.should_incoming_mutation_win(...)` enforcing tombstone-first, then `client_updated_at_ms`, then `version`
 - **Private Circles (M6)**: `social_circles`, `social_circle_memberships`, `social_member_summaries` + `public.join_circle_by_invite_code(...)`
 
-Apply the baseline migration `20261119000001`, then V2.2 migrations `20261127000001` through `20261127000007` in filename order, followed by `20261129000001`. Migration 06 restricts recovery writes to the versioned RPC and bounds batch payloads. Migration 07 adds weekday goals and owned skill topic IDs. The final migration removes legacy API-role table privileges on sync data and grants authenticated reads subject to RLS. Migrations 04 and 06 require a migration identity that can create and assign the dedicated non-login roles.
+Apply the baseline migration `20261119000001`, then V2.2 migrations `20261127000001` through `20261127000007` in filename order, followed by `20261129000001` and `20261129000002`. Migration 06 restricts recovery writes to the versioned RPC and bounds batch payloads. Migration 07 adds weekday goals and owned skill topic IDs. Migration `20261129000001` removes legacy API-role table privileges on sync data and grants authenticated reads subject to RLS. Migrations 04 and 06 require a migration identity that can create and assign the dedicated non-login roles.
+
+Migration [20261129000002](migrations/20261129000002_v22_hosted_writer_identity.sql) fixes hosted writer access to the current request identity. It keeps `pekmen_private` outside the Data API schema allowlist and routes the writer RPCs, their triggers, and the applicable RLS policies through an invoker helper that reads the verified request claims. Hosted writers keep their limited roles and can operate without `USAGE` on `auth`. After applying this migration with the application migration identity, run the [read-only verification queries](verify/hosted_writer_identity.sql), then repeat the two-account recovery and sync acceptance checks on an approved synthetic test target. The capabilities RPC can succeed before the writer repair. [Supabase hosted Auth schema guidance](https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema-9e32e7)
+
+The writer paths include the recovery v2 RPC and its internal v1 implementation, the push RPC and its internal batch, and the owner, segment, ledger, and sync identity triggers. The recovery skill-preferences trigger reads topics through the updated owner policy. Pull and capabilities run as the authenticated API role, which retains its supported access to `auth.uid()`. Circle calls use their own policies and execution roles.
 
 Enable the Android sync path with `-Ppekmen.syncEnabled=true` after the matching migrations and two-account tests pass in the target test environment. Configure the Supabase origin and publishable key locally.
 
@@ -26,8 +30,8 @@ For the device acceptance check, use synthetic account content and test both wid
 ## Security & RLS Invariants
 
 - Every table executes `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
-- Personal data policies compare the row owner against `auth.uid()`. Circle policies also check membership and sharing consent.
-- `BEFORE INSERT OR UPDATE` triggers overwrite `owner_user_id := auth.uid()` and reject any attempt to mutate `owner_user_id` or resurrect a soft-delete tombstone (`deleted_at_ms`).
+- Personal data policies compare the row owner against the current verified request identity. Circle policies also check membership and sharing consent.
+- `BEFORE INSERT OR UPDATE` triggers bind `owner_user_id` to the request identity and reject attempts to change the owner or resurrect a soft-delete tombstone (`deleted_at_ms`).
 - `social_member_summaries` has **zero columns** for raw sessions, reflection notes, ratings, books, topics, or planner tasks, and its `SELECT` policy allows reads **only** by active circle members when the target member has `share_enabled = TRUE` and `left_at_ms IS NULL`.
 - Membership triggers automatically purge a user's `social_member_summaries` whenever `share_enabled` flips to `FALSE` or `left_at_ms` is set.
 

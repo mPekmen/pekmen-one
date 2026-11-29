@@ -1,6 +1,6 @@
 BEGIN;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001"}', true);
 
 DO $$
 DECLARE
@@ -93,7 +93,7 @@ BEGIN
         OR response #>> '{records,0,payload,calendarTitle}' IS NOT NULL THEN
         RAISE EXCEPTION 'Focus session did not round trip privately';
     END IF;
-    PERFORM set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+    PERFORM set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000002"}', true);
     IF EXISTS (SELECT FROM public.learning_subjects WHERE id = row_id::uuid) THEN
         RAISE EXCEPTION 'Second account could read the first account record';
     END IF;

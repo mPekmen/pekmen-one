@@ -104,10 +104,16 @@ jobs:
         run: |
           docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/support/local_auth.sql
           if [ "$API_GRANTS" = legacy ]; then
-            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/support/legacy_api_grants.sql
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 \
+              -c 'SET ROLE pekmen_test_deployer' -f - < supabase/tests/support/legacy_api_grants.sql
           fi
           for migration in supabase/migrations/*.sql; do
-            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$migration"
+            if [ "${migration##*/}" = 20261129000002_v22_hosted_writer_identity.sql ]; then
+              docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 \
+                < supabase/tests/support/writer_auth_schema_drift.sql
+            fi
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 \
+              -c 'SET ROLE pekmen_test_deployer' -f - < "$migration"
           done
         env:
           API_GRANTS: ${{ matrix.api_grants }}
