@@ -3,6 +3,7 @@ package net.pekmen.one.core.cloud.sync
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import net.pekmen.one.core.cloud.auth.AuthHttpTransport
@@ -41,14 +42,19 @@ class SupabaseSyncRemoteGateway internal constructor(
         val transferable = request.copy(mutations = request.mutations.map {
             it.copy(payload = it.payload.withoutDeviceCalendar())
         })
-        return rpc(
-            "pekmen_sync_push_v1",
-            accessToken,
-            transferable,
-            SyncPushRequest.serializer(),
-            SyncPushResponse.serializer()
-        ).mapCatching { response ->
-            response.copy(results = response.results.map { ack ->
+        val results = mutableListOf<SyncMutationAck>()
+        for (batch in transferable.batchesWithinServerLimit()) {
+            val response = rpc(
+                "pekmen_sync_push_v1",
+                accessToken,
+                batch,
+                SyncPushRequest.serializer(),
+                SyncPushResponse.serializer()
+            ).getOrElse { return Result.failure(it) }
+            results += response.results
+        }
+        return runCatching {
+            SyncPushResponse(results.map { ack ->
                 ack.copy(winningPayload = ack.winningPayload?.validateRemotePayload())
             })
         }
@@ -96,6 +102,23 @@ class SupabaseSyncRemoteGateway internal constructor(
 
     companion object {
         private const val MAX_SYNC_RESPONSE_BYTES = 4 * 1024 * 1024
+    }
+}
+
+private const val MAX_PUSH_BYTES = 1024 * 1024
+private const val MAX_PUSH_MUTATIONS = 20
+private const val LARGE_PUSH_BATCH_SIZE = 7
+private val jsonWithWhitespace = Json(SyncPayloadJson.codec) { prettyPrint = true }
+
+private fun SyncPushRequest.batchesWithinServerLimit(): List<SyncPushRequest> {
+    // The RPC measures jsonb::text, whose separators include whitespace. Pretty printing
+    // conservatively accounts for that overhead for these integer/string/boolean DTOs.
+    // Seven individually valid mutations of at most 128 KiB always fit within 1 MiB.
+    return mutations.chunked(MAX_PUSH_MUTATIONS).flatMap { page ->
+        val batch = SyncPushRequest(page)
+        val bytes = jsonWithWhitespace.encodeToString(SyncPushRequest.serializer(), batch)
+            .encodeToByteArray().size
+        if (bytes <= MAX_PUSH_BYTES) listOf(batch) else page.chunked(LARGE_PUSH_BATCH_SIZE).map(::SyncPushRequest)
     }
 }
 

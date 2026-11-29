@@ -2,6 +2,7 @@ package net.pekmen.one.core.cloud.sync
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.pekmen.one.core.cloud.auth.AuthHttpResponse
@@ -60,7 +61,7 @@ class SupabaseV22TransportTest {
     fun recoveryWriteUsesRevisionAndDoesNotSendDeviceOrOwnerFields() = runTest {
         val client = SupabaseAccountRecovery(config) { method, url, _, _, body ->
             assertEquals("POST", method)
-            assertEquals("/rest/v1/rpc/pekmen_write_account_recovery_v1", url.path)
+            assertEquals("/rest/v1/rpc/pekmen_write_account_recovery_v2", url.path)
             val json = requireNotNull(body)
             assertEquals("2", json.getValue("expected_revision").jsonPrimitive.content)
             val payload = json.getValue("payload").jsonObject
@@ -73,7 +74,7 @@ class SupabaseV22TransportTest {
             categories = setOf("STUDY"), dailyGoalMinutes = 45, weeklyGoalMinutes = 150, completed = true,
             firstLesson = "Local setup draft label"
         )
-        assertNull(client.write("fixture-access", account, 2, setup).getOrThrow())
+        assertNull(client.write("fixture-access", account, 2, setup, PortableFocusPreferences()).getOrThrow())
     }
 
     @Test
@@ -151,6 +152,37 @@ class SupabaseV22TransportTest {
         assertFalse(body.contains("Synthetic private calendar title"))
         assertFalse(body.contains("41231"))
         assertFalse(body.contains("72489"))
+    }
+
+    @Test
+    fun largeOutboxPageSplitsWithoutChangingMutationIdsOnRetry() = runTest {
+        val batches = mutableListOf<List<String>>()
+        var failSecondBatch = true
+        val gateway = SupabaseSyncRemoteGateway(config) { _, _, _, _, body ->
+            val items = requireNotNull(body).getValue("request").jsonObject.getValue("mutations").jsonArray
+            batches += items.map { it.jsonObject.getValue("mutationId").jsonPrimitive.content }
+            if (failSecondBatch && batches.size == 2) AuthHttpResponse(503, "unavailable")
+            else AuthHttpResponse(200, """{"results":[]}""")
+        }
+        val note = "ö".repeat(50_000)
+        val mutations = List(12) { index ->
+            val id = "30000000-0000-4000-8000-${(index + 1).toString().padStart(12, '0')}"
+            val task = PlannerTaskPayload(
+                id = id, title = "Synthetic task", notes = note, recurrenceRule = "NONE",
+                status = "TODO", priority = 1, sync = SyncMetadataPayload(account.value, 100, 100)
+            )
+            SyncMutationItem("fixture-$index", "planner_tasks", id, SyncOpType.UPSERT, 0, 100, task)
+        }
+        val request = SyncPushRequest(mutations)
+        assertTrue(gateway.pushMutations("fixture-access", request).isFailure)
+        assertEquals(listOf(7, 5), batches.map { it.size })
+        assertEquals(mutations.map { it.mutationId }, batches.flatten())
+
+        val firstAttempt = batches.toList()
+        failSecondBatch = false
+        batches.clear()
+        gateway.pushMutations("fixture-access", request).getOrThrow()
+        assertEquals(firstAttempt, batches)
     }
 
     private fun transportWith(response: AuthHttpResponse) = AuthHttpTransport { _, _, _, _, _ -> response }

@@ -8,9 +8,13 @@ import net.pekmen.one.core.cloud.sync.ConflictWinner
 import net.pekmen.one.core.cloud.sync.InMemoryAuthBackendGateway
 import net.pekmen.one.core.cloud.sync.InMemoryRlsServerTestDouble
 import net.pekmen.one.core.cloud.sync.MutableTestTimeProvider
+import net.pekmen.one.core.cloud.sync.RlsAuthorizationException
 import net.pekmen.one.core.cloud.sync.SyncConflictCandidate
 import net.pekmen.one.core.cloud.sync.SyncConflictResolver
 import net.pekmen.one.core.cloud.sync.SyncEntityTable
+import net.pekmen.one.core.cloud.sync.SyncPullRequest
+import net.pekmen.one.core.cloud.sync.SyncPullResponse
+import net.pekmen.one.core.cloud.sync.SyncRemoteGateway
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.model.AccountState
 import net.pekmen.one.core.model.CloudSyncPhase
@@ -60,6 +64,28 @@ class CloudOutboxSyncTest {
     fun tearDown() {
         openDatabases.forEach { it.close() }
         openDatabases.clear()
+    }
+
+    @Test
+    fun `validation failure settles sync status and permits a retry`() = runTest {
+        authGateway.registerAccount(
+            CloudTestHarness.ALICE_EMAIL, CloudTestHarness.ALICE_ID, "Alice", CloudTestHarness.ALICE_OTP
+        )
+        var rejectPage = true
+        val remote = object : SyncRemoteGateway by server {
+            override suspend fun pullDeltas(accessToken: String, request: SyncPullRequest): Result<SyncPullResponse> {
+                if (rejectPage) throw RlsAuthorizationException("Synthetic rejected page")
+                return server.pullDeltas(accessToken, request)
+            }
+        }
+        val client = harness.createClient(this, remoteGateway = remote)
+        harness.signInClient(client, CloudTestHarness.ALICE_EMAIL, CloudTestHarness.ALICE_OTP)
+        assertTrue(client.repo.triggerSyncNow().exceptionOrNull() is RlsAuthorizationException)
+        assertEquals(CloudSyncPhase.ERROR, client.repo.syncState.first().phase)
+
+        rejectPage = false
+        client.repo.triggerSyncNow().getOrThrow()
+        assertEquals(CloudSyncPhase.IDLE, client.repo.syncState.first().phase)
     }
 
     @Test

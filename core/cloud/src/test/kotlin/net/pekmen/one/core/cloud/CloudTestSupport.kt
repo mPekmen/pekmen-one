@@ -15,6 +15,7 @@ import net.pekmen.one.core.cloud.sync.SyncEntityPayload
 import net.pekmen.one.core.cloud.sync.SyncMutationItem
 import net.pekmen.one.core.cloud.sync.SyncOpType
 import net.pekmen.one.core.cloud.sync.SyncPushRequest
+import net.pekmen.one.core.cloud.sync.SyncRemoteGateway
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.database.entity.FocusProfileEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
@@ -46,7 +47,8 @@ internal class CloudTestHarness(
             backendEndpointConfigured = true,
             rlsVerified = true
         ),
-        pushBatchSize: Int = OutboxSyncEngine.DEFAULT_PUSH_BATCH_SIZE
+        pushBatchSize: Int = OutboxSyncEngine.DEFAULT_PUSH_BATCH_SIZE,
+        remoteGateway: SyncRemoteGateway = server
     ): ClientHarness {
         val db = PekmenDatabase.createInMemory(context)
         openDatabases += db
@@ -59,7 +61,7 @@ internal class CloudTestHarness(
         val vault = KeystoreTokenVault(File(dir, "auth_vault.enc"), InMemoryAesTokenCipher())
         val syncEngine = OutboxSyncEngine(
             database = db,
-            remoteGateway = server,
+            remoteGateway = remoteGateway,
             rlsGateProvider = rlsGateProvider,
             timeProvider = timeProvider,
             pushBatchSize = pushBatchSize,

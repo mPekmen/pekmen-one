@@ -45,7 +45,7 @@ class SupabaseAccountRecovery internal constructor(
         account: AccountId,
         expectedRevision: Long,
         setup: PersonalSetup,
-        preferences: PortableFocusPreferences? = null
+        preferences: PortableFocusPreferences
     ): Result<AccountRecoverySnapshot?> {
         val validSetup = setup.completed && setup.hasValidIdentity() && setup.hasValidGoals()
         if (!validSetup || expectedRevision < 0L) {
@@ -60,12 +60,11 @@ class SupabaseAccountRecovery internal constructor(
             weeklyGoalMinutes = setup.weeklyGoalMinutes,
             preferredProfileId = setup.profileId,
             firstLessonId = setup.firstLessonId,
-            preferences = preferences?.let(::RecoveryPreferenceFields)
+            preferences = RecoveryPreferenceFields(preferences)
         )
-        val version = if (preferences == null) 1 else 2
         return request(
             method = "POST",
-            path = "/rest/v1/rpc/pekmen_write_account_recovery_v$version",
+            path = "/rest/v1/rpc/pekmen_write_account_recovery_v2",
             accessToken = accessToken,
             account = account,
             body = buildJsonObject {

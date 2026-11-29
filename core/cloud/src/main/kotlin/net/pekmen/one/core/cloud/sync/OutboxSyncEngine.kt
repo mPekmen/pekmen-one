@@ -3,6 +3,7 @@ package net.pekmen.one.core.cloud.sync
 import android.database.Cursor
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -116,30 +117,28 @@ class OutboxSyncEngine(
         )
     }
 
+    @Suppress("TooGenericExceptionCaught") // A sync attempt returns validated transport and local storage failures.
     suspend fun sync(session: AuthSessionRecord): Result<Int> = withContext(ioDispatcher) {
         val gate = rlsGateProvider?.currentGateStatus()
         if (gate != null && !gate.isLiveCloudEnabled) {
             return@withContext Result.failure(CloudRlsGatedException(gate))
         }
         syncMutex.withLock {
-            checkCompatibility?.invoke(session)?.onFailure { return@withLock Result.failure(it) }
             runtimeStatus.value = runtimeStatus.value.copy(isSyncing = true, lastError = null)
-            val pushResult = pushAllPending(session)
-            val pushedCount = pushResult.getOrElse { err ->
-                runtimeStatus.value = runtimeStatus.value.copy(isSyncing = false, lastError = err.message)
-                return@withLock Result.failure(err)
+            try {
+                checkCompatibility?.invoke(session)?.getOrThrow()
+                val pushedCount = pushAllPending(session).getOrThrow()
+                val pulledCount = pullAllTables(session).getOrThrow()
+                runtimeStatus.value = SyncRuntimeSnapshot(lastSyncedWallMs = timeProvider.wallTimeMs())
+                Result.success(pushedCount + pulledCount)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                runtimeStatus.value = runtimeStatus.value.copy(lastError = error.message ?: "Cloud sync failed")
+                Result.failure(error)
+            } finally {
+                runtimeStatus.value = runtimeStatus.value.copy(isSyncing = false)
             }
-            val pullResult = pullAllTables(session)
-            val pulledCount = pullResult.getOrElse { err ->
-                runtimeStatus.value = runtimeStatus.value.copy(isSyncing = false, lastError = err.message)
-                return@withLock Result.failure(err)
-            }
-            runtimeStatus.value = SyncRuntimeSnapshot(
-                isSyncing = false,
-                lastSyncedWallMs = timeProvider.wallTimeMs(),
-                lastError = null
-            )
-            Result.success(pushedCount + pulledCount)
         }
     }
 

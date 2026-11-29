@@ -1,10 +1,6 @@
 # Pekmen One — Supabase Backend & Strict RLS Setup
 
-Pekmen One keeps personal data in account-scoped local storage. Cloud networking is enabled by default. Building with `pekmen.cloudEnabled=false` removes `android.permission.INTERNET`. The optional sync and Private Circles features also have a separate `CloudRlsGateProvider` gate:
-
-1. `compiledWithCloudFlag == true` (cloud flavor/property enabled in Gradle)
-2. `backendEndpointConfigured == true` (supply `pekmen.supabaseUrl` and `pekmen.supabasePublishableKey` locally)
-3. `rlsVerified == true` (verified live migration & cross-tenant RLS test suite pass)
+Pekmen One keeps personal data in account-scoped local storage. Cloud networking is enabled by default. Building with `pekmen.cloudEnabled=false` removes `android.permission.INTERNET`. Personal sync also requires `pekmen.syncEnabled=true`, a configured Supabase endpoint, and a compatible server protocol. PostgreSQL grants, RLS, and RPC ownership checks enforce authorization. Private Circles' separate legacy `CloudRlsGateProvider` remains disabled in the app.
 
 ## Migration Overview
 
