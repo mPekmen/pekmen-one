@@ -1,0 +1,7 @@
+<resources>
+    <string name="learning_archived_subjects">Archived subjects</string>
+    <string name="learning_archive_subject">Archive subject</string>
+    <string name="learning_restore_subject">Restore subject</string>
+    <string name="learning_restore_named_subject">Restore %1$s</string>
+    <string name="learning_archive_change_failed">The subject archive could not be updated.</string>
+</resources>

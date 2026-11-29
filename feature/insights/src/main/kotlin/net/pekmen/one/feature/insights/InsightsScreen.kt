@@ -94,6 +94,7 @@ fun InsightsScreen(
     onOpenTask: ((String) -> Unit)? = null
 ) {
     val subjectsById = state.subjectWeeklyProgress.associate { it.subject.id to it.subject }
+    val subjectGoals = state.subjectWeeklyProgress.filter { !it.subject.isArchived || it.completedSessionCount > 0 }
     val booksById = state.subjectWeeklyProgress
         .flatMap { it.books }
         .associateBy { it.id }
@@ -149,9 +150,9 @@ fun InsightsScreen(
                 }
             }
 
-            if (state.subjectWeeklyProgress.isNotEmpty()) {
+            if (subjectGoals.isNotEmpty()) {
                 item {
-                    WeeklySubjectGoalsCard(items = state.subjectWeeklyProgress)
+                    WeeklySubjectGoalsCard(items = subjectGoals)
                 }
             }
             state.periodSummary?.let { period ->
@@ -402,7 +403,11 @@ private fun WeeklySubjectGoalsCard(items: List<SubjectWeeklyProgress>) {
                                     .background(accent, CircleShape)
                             )
                             Text(
-                                text = entry.subject.title,
+                                text = if (entry.subject.isArchived) {
+                                    stringResource(R.string.insights_archived_subject_label, entry.subject.title)
+                                } else {
+                                    entry.subject.title
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

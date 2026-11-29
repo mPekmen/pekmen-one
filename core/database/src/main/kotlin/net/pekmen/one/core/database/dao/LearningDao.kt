@@ -24,6 +24,14 @@ interface LearningDao {
     )
     fun observeActiveSubjectsByOwner(ownerUserId: String?): Flow<List<LearningSubjectEntity>>
 
+    @Query(
+        "SELECT * FROM learning_subjects WHERE deleted_at_ms IS NULL " +
+            "AND ((:ownerUserId IS NULL AND owner_user_id IS NULL) OR owner_user_id = :ownerUserId) " +
+            "AND (:archived IS NULL OR is_archived = :archived) " +
+            "ORDER BY sort_order ASC, created_at_ms ASC"
+    )
+    fun observeCatalogSubjectsByOwner(ownerUserId: String?, archived: Boolean?): Flow<List<LearningSubjectEntity>>
+
     @Query("SELECT * FROM learning_subjects WHERE deleted_at_ms IS NULL")
     suspend fun getAllActiveSubjects(): List<LearningSubjectEntity>
 

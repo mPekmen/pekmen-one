@@ -74,7 +74,8 @@ fun SubjectEditorSheet(
     errorMessageRes: Int?,
     onDismiss: () -> Unit,
     onSave: (existingId: String?, title: String, colorHex: Long, weeklyGoalMinutes: Int, dailyGoalMinutes: Int) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    onArchive: (String) -> Unit
 ) {
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     var goalText by remember(existing?.id) {
@@ -139,6 +140,9 @@ fun SubjectEditorSheet(
             LearningNumberField(dailyGoal, { dailyGoal = it }, R.string.learning_subject_daily_goal)
 
             if (existing != null) {
+                TextButton(onClick = { onArchive(existing.id) }) {
+                    Text(text = stringResource(R.string.learning_archive_subject))
+                }
                 DeleteConfirmButton(
                     confirmDelete = confirmDelete,
                     onClick = {

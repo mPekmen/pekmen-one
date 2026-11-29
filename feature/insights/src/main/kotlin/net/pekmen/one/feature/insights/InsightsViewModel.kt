@@ -80,9 +80,14 @@ class InsightsViewModel(
         }
         combine(
             historyRepository.observeCompletedInPeriod(start, today),
-            learningRepository?.observeTopics() ?: flowOf(emptyList())
-        ) { sessions, topics ->
-            val skills = topics.filter { it.id in prefs.skillTopicIds }.associate { it.id to it.title }
+            learningRepository?.observeTopics() ?: flowOf(emptyList()),
+            learningRepository?.observeSubjects() ?: flowOf(emptyList())
+        ) { sessions, topics, activeSubjects ->
+            val activeSubjectIds = activeSubjects.mapTo(HashSet()) { it.id }
+            val practicedTopicIds = sessions.mapNotNullTo(HashSet()) { it.session.topicId }
+            val skills = topics.filter {
+                it.id in prefs.skillTopicIds && (it.subjectId in activeSubjectIds || it.id in practicedTopicIds)
+            }.associate { it.id to it.title }
             periodSummary(period, start, today, sessions, goal, skills)
         }
     }

@@ -23,7 +23,9 @@ internal class FakeLearningRepository : LearningRepository {
     private val topics = MutableStateFlow<List<LearningTopic>>(emptyList())
     private var seq = 1
 
-    override fun observeSubjects(): Flow<List<LearningSubject>> = subjects
+    override fun observeSubjects(archived: Boolean): Flow<List<LearningSubject>> = subjects.map { list ->
+        list.filter { it.isArchived == archived }
+    }
     override fun observeTopicHistory(topicId: String): Flow<List<CompletedSessionItem>> = flowOf(emptyList())
     override fun observeBooks(subjectId: String?): Flow<List<LearningBook>> =
         books.map { list -> list.filter { subjectId == null || it.subjectId == subjectId } }
@@ -58,6 +60,11 @@ internal class FakeLearningRepository : LearningRepository {
 
     override suspend fun softDeleteSubject(subjectId: String): Result<Unit> {
         subjects.value = subjects.value.filterNot { it.id == subjectId }
+        return Result.success(Unit)
+    }
+
+    override suspend fun setSubjectArchived(subjectId: String, archived: Boolean): Result<Unit> {
+        subjects.value = subjects.value.map { if (it.id == subjectId) it.copy(isArchived = archived) else it }
         return Result.success(Unit)
     }
 

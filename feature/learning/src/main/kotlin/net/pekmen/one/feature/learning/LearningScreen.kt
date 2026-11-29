@@ -82,6 +82,7 @@ fun LearningRoute(
         onDeleteTopic = viewModel::deleteTopic,
         onViewTopicHistory = viewModel::openTopicHistory,
         onMarkSkill = viewModel::markSkillTopic,
+        onSetSubjectArchived = viewModel::setSubjectArchived,
         topicHistory = history,
         modifier = modifier
     )
@@ -108,6 +109,7 @@ fun LearningScreen(
     onDeleteTopic: (String) -> Unit,
     onViewTopicHistory: (LearningTopic) -> Unit = {},
     onMarkSkill: (String, Boolean) -> Unit = { _, _ -> },
+    onSetSubjectArchived: (String, Boolean) -> Unit = { _, _ -> },
     topicHistory: List<CompletedSessionItem> = emptyList(),
     modifier: Modifier = Modifier
 ) {
@@ -142,6 +144,14 @@ fun LearningScreen(
                 }
             }
 
+            if (state.editorModal == null) {
+                state.errorMessageRes?.let { error ->
+                    item {
+                        Text(text = stringResource(error), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
             if (state.subjectProgress.isEmpty()) {
                 item {
                     EmptyLearningCard(onAddSubject = onAddSubject)
@@ -168,6 +178,17 @@ fun LearningScreen(
                     )
                 }
             }
+            if (state.archivedSubjects.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.learning_archived_subjects),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                items(state.archivedSubjects, key = { it.id }) { subject ->
+                    ArchivedSubjectCard(subject) { onSetSubjectArchived(subject.id, false) }
+                }
+            }
         }
     }
 
@@ -177,7 +198,8 @@ fun LearningScreen(
             errorMessageRes = state.errorMessageRes,
             onDismiss = onDismissEditor,
             onSave = onSaveSubject,
-            onDelete = onDeleteSubject
+            onDelete = onDeleteSubject,
+            onArchive = { onSetSubjectArchived(it, true) }
         )
         is LearningEditorModal.BookEditor -> BookEditorSheet(
             subjectId = modal.subjectId,
@@ -206,6 +228,25 @@ fun LearningScreen(
             onDismiss = onDismissEditor
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun ArchivedSubjectCard(subject: LearningSubject, onRestore: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = subject.title, style = MaterialTheme.typography.titleMedium)
+            val restoreAction = stringResource(R.string.learning_restore_named_subject, subject.title)
+            TextButton(
+                onClick = onRestore,
+                modifier = Modifier.semantics { contentDescription = restoreAction }
+            ) {
+                Text(text = stringResource(R.string.learning_restore_subject))
+            }
+        }
     }
 }
 

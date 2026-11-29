@@ -1,0 +1,7 @@
+<resources>
+    <string name="learning_archived_subjects">Arşivlenen dersler</string>
+    <string name="learning_archive_subject">Dersi arşivle</string>
+    <string name="learning_restore_subject">Dersi geri al</string>
+    <string name="learning_restore_named_subject">%1$s dersini geri al</string>
+    <string name="learning_archive_change_failed">Dersin arşiv durumu güncellenemedi.</string>
+</resources>

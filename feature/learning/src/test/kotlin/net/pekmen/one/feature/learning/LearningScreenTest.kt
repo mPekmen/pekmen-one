@@ -105,11 +105,15 @@ class LearningScreenTest {
 
     @Test
     @Config(qualifiers = "tr")
-    fun `renders empty learning state and progress in Turkish`() {
+    fun `renders the empty active section and restores an archived subject in Turkish`() {
+        val archived = LearningSubject(
+            id = "archive-1", title = "Geometri", colorHex = 0xFF8B7CF6, weeklyGoalMinutes = 60, isArchived = true
+        )
+        var archiveAction: Pair<String, Boolean>? = null
         composeRule.setContent {
             PekmenOneTheme {
                 LearningScreen(
-                    state = LearningUiState(subjectProgress = emptyList()),
+                    state = LearningUiState(archivedSubjects = listOf(archived)),
                     onAddSubject = {},
                     onEditSubject = {},
                     onAddBook = {},
@@ -124,12 +128,16 @@ class LearningScreenTest {
                     onSaveBook = { _, _, _, _, _, _, _, _ -> },
                     onDeleteBook = {},
                     onSaveTopic = { _, _, _, _, _, _ -> },
-                    onDeleteTopic = {}
+                    onDeleteTopic = {},
+                    onSetSubjectArchived = { id, value -> archiveAction = id to value }
                 )
             }
         }
 
         composeRule.onNodeWithText("Öğrenme").assertIsDisplayed()
         composeRule.onNodeWithText("Çalıştığınız konuları düzenleyin").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Dersi geri al"))
+        composeRule.onNodeWithContentDescription("Geometri dersini geri al").performClick()
+        assertEquals(archived.id to false, archiveAction)
     }
 }

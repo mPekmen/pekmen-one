@@ -114,6 +114,43 @@ class LearningAndFocusFlowTest {
         }
 
     @Test
+    fun `archive hides a subject from focus but retains its history and syncs as an update`() = runTest {
+        val bundle = openStack()
+        val owner = "archive-account"
+        val today = LocalDate.of(2026, 11, 19)
+        bundle.dataStore.setActiveOwnerUserId(owner)
+        val (subjectId, bookId, topicId) = seedAlmancaSetup(bundle)
+        runLinked25MinPomodoro(bundle, subjectId, bookId, topicId)
+        val original = requireNotNull(bundle.database.learningDao().getSubjectById(subjectId))
+
+        bundle.learning.setSubjectArchived(subjectId, true).getOrThrow()
+        bundle.learning.setSubjectArchived(subjectId, true).getOrThrow()
+        assertTrue(bundle.learning.observeSubjects().first().isEmpty())
+        assertEquals(subjectId, bundle.learning.observeSubjects(archived = true).first().single().id)
+        val archived = bundle.learning.observeWeeklySubjectProgress(today).first().single()
+        assertEquals(1500L, archived.netFocusSecondsThisWeek)
+        assertEquals(bookId, archived.books.single().id)
+        assertEquals(topicId, archived.topics.single().id)
+        assertEquals(1, bundle.learning.observeTopicHistory(topicId).first().size)
+        assertTrue(bundle.sessions.startSession(
+            BuiltInProfiles.STUDY_ID, FocusSessionMode.STOPWATCH, link = SessionLearningLink(bookId = bookId)
+        ).isFailure)
+
+        val edits = bundle.database.syncOutboxDao().observeOutbox().first().filter { it.entityId == subjectId }
+        val archiveEdit = edits.single { it.baseVersion == original.sync.version }
+        assertEquals("UPSERT", archiveEdit.opType)
+        assertEquals(owner, archiveEdit.ownerUserId)
+
+        bundle.dataStore.setActiveOwnerUserId("other-account")
+        assertTrue(bundle.learning.observeSubjects(archived = true).first().isEmpty())
+        assertTrue(bundle.learning.setSubjectArchived(subjectId, false).isFailure)
+        bundle.dataStore.setActiveOwnerUserId(owner)
+        bundle.learning.setSubjectArchived(subjectId, false).getOrThrow()
+        assertEquals(subjectId, bundle.learning.observeSubjects().first().single().id)
+        assertTrue(bundle.learning.observeSubjects(archived = true).first().isEmpty())
+    }
+
+    @Test
     fun `subtopics are scoped to their lesson and survive deletion of their parent`() = runTest {
         val bundle = openStack()
         val lesson = bundle.learning.saveSubject(

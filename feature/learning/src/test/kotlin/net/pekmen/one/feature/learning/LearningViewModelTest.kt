@@ -9,6 +9,20 @@ import org.junit.Test
 class LearningViewModelTest {
 
     @Test
+    fun `archive and restore move the subject between library sections`() = runTest {
+        val vm = LearningViewModel(FakeLearningRepository(), FakePrefsRepo(), FakeDiagnosticsRepo())
+        vm.saveSubject(null, "Synthetic lesson", 0xFF8B7CF6, 150)
+        val subject = vm.uiState.first { it.subjectProgress.isNotEmpty() }.subjectProgress.single().subject
+
+        vm.setSubjectArchived(subject.id, true)
+        val archived = vm.uiState.first { it.archivedSubjects.isNotEmpty() && it.subjectProgress.isEmpty() }
+        assertEquals(subject.id, archived.archivedSubjects.single().id)
+        vm.setSubjectArchived(subject.id, false)
+        val restored = vm.uiState.first { it.archivedSubjects.isEmpty() && it.subjectProgress.isNotEmpty() }
+        assertEquals(subject.id, restored.subjectProgress.single().subject.id)
+    }
+
+    @Test
     fun `learning view model creates subject book topic and cycles status`() = runTest {
         val repo = FakeLearningRepository()
         val vm = LearningViewModel(

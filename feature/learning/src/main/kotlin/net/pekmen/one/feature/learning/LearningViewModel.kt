@@ -40,7 +40,8 @@ data class LearningUiState(
     val selectedSubjectId: String? = null,
     val editorModal: LearningEditorModal? = null,
     val errorMessageRes: Int? = null,
-    val skillTopicIds: Set<String> = emptySet()
+    val skillTopicIds: Set<String> = emptySet(),
+    val archivedSubjects: List<LearningSubject> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,7 +75,8 @@ class LearningViewModel(
         editorModal,
         errorRes,
         preferencesRepository.preferences
-    ) { progressList, selectedId, modal, err, prefs ->
+    ) { catalogProgress, selectedId, modal, err, prefs ->
+        val progressList = catalogProgress.filterNot { it.subject.isArchived }
         val resolvedSelected = selectedId?.takeIf { id -> progressList.any { it.subject.id == id } }
             ?: progressList.firstOrNull()?.subject?.id
         LearningUiState(
@@ -84,15 +86,13 @@ class LearningViewModel(
             errorMessageRes = err,
             skillTopicIds = prefs.skillTopicIds
         )
+    }.combine(learningRepository.observeSubjects(archived = true)) { state, archived ->
+        state.copy(archivedSubjects = archived)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = LearningUiState()
     )
-
-    fun selectSubject(subjectId: String?) {
-        selectedSubjectId.value = subjectId
-    }
 
     fun markSkillTopic(id: String, enabled: Boolean) {
         viewModelScope.launch {
@@ -183,6 +183,18 @@ class LearningViewModel(
                 errorRes.value = null
             } else {
                 errorRes.value = R.string.learning_error_invalid_input
+            }
+        }
+    }
+
+    fun setSubjectArchived(subjectId: String, archived: Boolean) {
+        viewModelScope.launch {
+            if (learningRepository.setSubjectArchived(subjectId, archived).isSuccess) {
+                if (!archived) selectedSubjectId.value = subjectId
+                editorModal.value = null
+                errorRes.value = null
+            } else {
+                errorRes.value = R.string.learning_archive_change_failed
             }
         }
     }
@@ -291,7 +303,4 @@ class LearningViewModel(
         }
     }
 
-    fun clearError() {
-        errorRes.value = null
-    }
 }

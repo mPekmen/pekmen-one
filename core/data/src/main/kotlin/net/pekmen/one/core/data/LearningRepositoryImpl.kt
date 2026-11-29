@@ -40,13 +40,11 @@ class LearningRepositoryImpl(
         .map { LearningOutboxEncoder.normalizeOwner(it.activeOwnerUserId) }
         .distinctUntilChanged()
 
-    override fun observeSubjects(): Flow<List<LearningSubject>> {
-        return ownerUserIdFlow.flatMapLatest { ownerUserId ->
-            learningDao.observeActiveSubjectsByOwner(ownerUserId).map { list ->
-                list.map { it.toDomain() }
-            }
+    override fun observeSubjects(archived: Boolean): Flow<List<LearningSubject>> =
+        ownerUserIdFlow.flatMapLatest { owner ->
+            learningDao.observeCatalogSubjectsByOwner(owner, archived)
+                .map { rows -> rows.map { it.toDomain() } }
         }
-    }
 
     override fun observeBooks(subjectId: String?): Flow<List<LearningBook>> {
         return ownerUserIdFlow.flatMapLatest { ownerUserId ->
@@ -77,7 +75,7 @@ class LearningRepositoryImpl(
 
         return ownerUserIdFlow.flatMapLatest { ownerUserId ->
             combine(
-                learningDao.observeActiveSubjectsByOwner(ownerUserId),
+                learningDao.observeCatalogSubjectsByOwner(ownerUserId, archived = null),
                 learningDao.observeActiveBooksByOwner(ownerUserId),
                 topicDao.observeActiveTopicsByOwner(ownerUserId),
                 accountSessionDao.observeCompletedSessionsByOwner(startIso, endIso, ownerUserId)
@@ -134,6 +132,28 @@ class LearningRepositoryImpl(
             if (learningDao.getSubjectById(id) == null) {
                 catalog.createNewSubject(title, request, owner, timeProvider.wallTimeMs(), id)
             }
+        }
+    }
+
+    override suspend fun setSubjectArchived(subjectId: String, archived: Boolean): Result<Unit> = runCatching {
+        val owner = currentOwnerUserId()
+        val now = timeProvider.wallTimeMs()
+        database.withTransaction {
+            val existing = requireNotNull(learningDao.getSubjectById(subjectId))
+            require(existing.sync.ownerUserId == owner) { "Subject belongs to a different account" }
+            if (existing.isArchived == archived) return@withTransaction
+            val updated = existing.copy(
+                isArchived = archived,
+                sync = existing.sync.copy(
+                    clientUpdatedAtMs = now,
+                    version = existing.sync.version + 1,
+                    syncStatus = LearningOutboxEncoder.syncStatusFor(owner)
+                )
+            )
+            learningDao.updateSubject(updated)
+            outboxDao.enqueue(
+                LearningOutboxEncoder.buildSubjectMutation(updated, OP_UPSERT, existing.sync.version, now)
+            )
         }
     }
 

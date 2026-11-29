@@ -19,7 +19,8 @@ internal class FakeLearningRepo(
     private val books: List<LearningBook>,
     private val topics: List<LearningTopic>
 ) : LearningRepository {
-    override fun observeSubjects(): Flow<List<LearningSubject>> = flowOf(subjects)
+    override fun observeSubjects(archived: Boolean): Flow<List<LearningSubject>> =
+        flowOf(subjects.filter { it.isArchived == archived })
     override fun observeTopicHistory(topicId: String): Flow<List<CompletedSessionItem>> = flowOf(emptyList())
     override fun observeBooks(subjectId: String?): Flow<List<LearningBook>> = flowOf(books)
     override fun observeTopics(subjectId: String?): Flow<List<LearningTopic>> = flowOf(topics)
@@ -30,6 +31,7 @@ internal class FakeLearningRepo(
         Result.failure<LearningSubject>(NotImplementedError())
 
     override suspend fun softDeleteSubject(subjectId: String) = Result.success(Unit)
+    override suspend fun setSubjectArchived(subjectId: String, archived: Boolean) = Result.success(Unit)
     override suspend fun saveBook(request: SaveBookRequest) =
         Result.failure<LearningBook>(NotImplementedError())
 

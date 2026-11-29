@@ -39,13 +39,14 @@ data class SaveTopicRequest(
 )
 
 interface LearningRepository {
-    fun observeSubjects(): Flow<List<LearningSubject>>
+    fun observeSubjects(archived: Boolean = false): Flow<List<LearningSubject>>
     fun observeBooks(subjectId: String? = null): Flow<List<LearningBook>>
     fun observeTopics(subjectId: String? = null): Flow<List<LearningTopic>>
     fun observeWeeklySubjectProgress(anchorDate: LocalDate): Flow<List<SubjectWeeklyProgress>>
     fun observeTopicHistory(topicId: String): Flow<List<CompletedSessionItem>>
 
     suspend fun saveSubject(request: SaveSubjectRequest): Result<LearningSubject>
+    suspend fun setSubjectArchived(subjectId: String, archived: Boolean): Result<Unit>
     suspend fun softDeleteSubject(subjectId: String): Result<Unit>
 
     suspend fun saveBook(request: SaveBookRequest): Result<LearningBook>

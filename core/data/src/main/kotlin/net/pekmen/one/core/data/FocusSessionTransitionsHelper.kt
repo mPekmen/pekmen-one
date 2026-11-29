@@ -47,6 +47,20 @@ internal class FocusSessionTransitionsHelper(
     private val outboxDao: SyncOutboxDao
 ) {
 
+    private suspend fun validateSubject(
+        subjectId: String?,
+        bookSubjectId: String?,
+        topicSubjectId: String?,
+        owner: String?
+    ) {
+        if (subjectId == null) return
+        val subject = requireNotNull(learningDao.getSubjectById(subjectId)) { "Unknown subject: $subjectId" }
+        require(subject.sync.ownerUserId == owner) { "Subject belongs to a different account" }
+        require(!subject.isArchived) { "Archived subjects cannot start sessions" }
+        require(bookSubjectId == null || bookSubjectId == subjectId) { "Book belongs to another subject" }
+        require(topicSubjectId == null || topicSubjectId == subjectId) { "Topic belongs to another subject" }
+    }
+
     suspend fun insertInitialSession(
         args: NewSessionArgs
     ): Triple<FocusSessionEntity, FocusProfileEntity, FocusSessionSegmentEntity> {
@@ -61,12 +75,6 @@ internal class FocusSessionTransitionsHelper(
         require(profile.builtInSlug != "CUSTOM" || profile.sync.ownerUserId == ownerUserId) {
             "Profile belongs to a different account"
         }
-        val linkedSubject = args.link?.subjectId?.let {
-            requireNotNull(learningDao.getSubjectById(it)) { "Unknown subject: $it" }
-        }
-        if (linkedSubject != null) {
-            require(linkedSubject.sync.ownerUserId == ownerUserId) { "Subject belongs to a different account" }
-        }
         val linkedBook = args.link?.bookId?.let { learningDao.getBookById(it) }
         if (linkedBook != null) {
             require(linkedBook.sync.ownerUserId == ownerUserId) { "Book belongs to a different account" }
@@ -75,6 +83,8 @@ internal class FocusSessionTransitionsHelper(
         if (linkedTopic != null) {
             require(linkedTopic.sync.ownerUserId == ownerUserId) { "Topic belongs to a different account" }
         }
+        val subjectId = args.link?.subjectId ?: linkedBook?.subjectId ?: linkedTopic?.subjectId
+        validateSubject(subjectId, linkedBook?.subjectId, linkedTopic?.subjectId, ownerUserId)
         args.link?.taskId?.let { validateTask(it, ownerUserId) }
         val calendar = validateCalendarFocus(args)
         val plannedSec = calendar?.plannedSeconds ?: when (args.mode) {
@@ -89,7 +99,7 @@ internal class FocusSessionTransitionsHelper(
         val sessionEntity = FocusSessionEntity(
             id = sessionId,
             profileId = profile.id,
-            subjectId = args.link?.subjectId ?: linkedBook?.subjectId ?: linkedTopic?.subjectId,
+            subjectId = subjectId,
             bookId = args.link?.bookId,
             topicId = args.link?.topicId,
             taskId = args.link?.taskId,
