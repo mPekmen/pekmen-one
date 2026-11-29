@@ -3,3 +3,7 @@
 Initial read-only Next.js static export. Use the existing Supabase public client configuration in `.env.local` (copy `.env.example`). Never use a service-role key. No database migrations or writes to personal records. Password sign-in only; the Android deep-link route is not replaced by this prototype.
 
 Run `npm install`, `npm run typecheck`, `npm run build`, `npm run dev` from `web/`. Static output: `out/`. Do not deploy over the existing authentication site until its deep-link and assetlinks routes are preserved. Verify with synthetic accounts before production. The initial dashboard reads only synchronized terminal sessions and subjects through the versioned pull RPC; no active timer control, offline cache or PWA yet. Lockfile must be generated and committed after dependency resolution and verification.
+
+## Web authentication
+
+Email/password signup and password recovery use Supabase Auth PKCE. Add exact redirect URLs `http://localhost:3000/?auth=confirm` and `http://localhost:3000/?auth=recovery` to the development project's redirect allowlist. For production use the corresponding HTTPS web origin, retaining existing Android redirects. Confirm email delivery and templates use the confirmation URL and preserve the redirect target. PKCE links must be opened in the same browser where the request originated. Web signup creates an Auth account only; Android onboarding / recovery profile setup is still separate. Test with synthetic accounts before enabling production signup. Do not change the existing mobile redirect or site URL just to enable web auth.
