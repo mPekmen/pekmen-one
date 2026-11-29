@@ -10,8 +10,8 @@ Push-Location $RepoRoot
 
 try {
     Write-Host "==> [1/4] Checking forbidden tracked or unignored workspace files..." -ForegroundColor Cyan
-    $tracked = @(git ls-files)
-    $untracked = @(git ls-files --others --exclude-standard)
+    $tracked = @(git -c core.quotePath=false ls-files)
+    $untracked = @(git -c core.quotePath=false ls-files --others --exclude-standard)
     $allFiles = @($tracked + $untracked | Select-Object -Unique)
     $forbiddenPattern = '(^|/)(local\.properties|\.env(\..*)?|supabase\.properties|secrets\.properties|google-services\.json)$|\.(jks|keystore|pepk|pem|key|p12|apk|aab)$'
     $forbidden = $allFiles | Where-Object { $_ -match $forbiddenPattern }
@@ -26,8 +26,8 @@ try {
     $secretHits = @()
     foreach ($file in $allFiles) {
         if ($file -match $allowRegex) { continue }
-        if (-not (Test-Path $file -PathType Leaf)) { continue }
-        $matches = Select-String -Path $file -Pattern $secretRegex -AllMatches -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+        $matches = Select-String -LiteralPath $file -Pattern $secretRegex -AllMatches -ErrorAction SilentlyContinue
         if ($matches) { $secretHits += $matches }
     }
     if ($secretHits.Count -gt 0) {
