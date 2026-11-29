@@ -31,6 +31,9 @@ try {
         python3 scripts/verify-debug-apk.py
     }
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    $apk = Join-Path $root 'app/build/outputs/apk/debug/app-debug.apk'
+    & (Join-Path $PSScriptRoot 'verify-apk-signature.ps1') -Apk $apk
 } finally {
     Pop-Location
 }

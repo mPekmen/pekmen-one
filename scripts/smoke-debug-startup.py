@@ -1,9 +1,11 @@
 """Cold-start the already installed Pekmen ONE debug APK on Android."""
 
 import argparse
+import hashlib
 import re
 import subprocess
 import time
+from pathlib import Path
 
 
 APP = "net.pekmen.one.debug"
@@ -11,10 +13,30 @@ ACTIVITY = f"{APP}/net.pekmen.one.MainActivity"
 PROCESS_CRASH = re.compile(rf"\bProcess: {re.escape(APP)}(?::[^,]+)?, PID: \d+\b")
 
 
+def verify_installed_apk(adb, user, apk):
+    with apk.open("rb") as source:
+        local_hash = hashlib.sha256()
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            local_hash.update(chunk)
+
+    paths = adb("shell", "pm", "path", "--user", user, APP).splitlines()
+    if len(paths) != 1 or not paths[0].startswith("package:"):
+        raise SystemExit("Expected a single installed debug APK for the active Android user")
+    installed_path = paths[0].removeprefix("package:")
+    if not re.fullmatch(r"/[A-Za-z0-9_./=+~-]+\.apk", installed_path):
+        raise SystemExit("Unexpected installed APK path")
+
+    installed_hash = adb("shell", "sha256sum", installed_path).split()
+    if not installed_hash or installed_hash[0].lower() != local_hash.hexdigest():
+        raise SystemExit("Installed debug APK SHA-256 does not match the requested smoke test artifact")
+    print(f"Installed APK SHA-256 {local_hash.hexdigest()}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adb", default="adb")
     parser.add_argument("--serial", help="ADB serial for a specific phone or emulator")
+    parser.add_argument("--apk", type=Path, help="Require the installed package to match this APK before launch")
     parser.add_argument("--observe-seconds", type=int, default=15)
     args = parser.parse_args()
     if args.observe_seconds < 1:
@@ -31,6 +53,8 @@ def main():
     user = adb("shell", "am", "get-current-user").strip()
     if not user.isdecimal():
         raise SystemExit("Unable to identify the active Android user")
+    if args.apk:
+        verify_installed_apk(adb, user, args.apk)
     timestamp = adb("shell", "date", "+%s.%N").strip()
     if not re.fullmatch(r"\d+\.\d+", timestamp):
         raise SystemExit("Unable to read an Android crash-log timestamp")
@@ -40,6 +64,8 @@ def main():
 
     try:
         pid = adb("shell", "pidof", APP).strip()
+        if not pid.isdecimal():
+            raise SystemExit("Pekmen ONE did not start a single main process")
         for _ in range(args.observe_seconds):
             time.sleep(1)
             if adb("shell", "pidof", APP).strip() != pid:

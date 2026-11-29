@@ -26,7 +26,7 @@ Open-source (**AGPL-3.0**) offline-first personal focus OS and learning companio
 ## Local Build & Verification
 
 1. Configure a full **JDK 21** with `jlink` and **Android SDK** (API 35). Set `ANDROID_HOME` or use an untracked `local.properties` with `sdk.dir=...`.
-2. Build a clean debug APK and verify that its DEX files contain the first-party runtime classes. This needs PowerShell 7 and Python 3.
+2. Build a clean debug APK, verify its first-party DEX classes and signature, and print its SHA-256. This needs PowerShell 7, Python 3, and Android SDK Build Tools.
    ```powershell
    ./scripts/build-verified-debug.ps1
    ```
@@ -38,7 +38,9 @@ Open-source (**AGPL-3.0**) offline-first personal focus OS and learning companio
    ```powershell
    ./scripts/verify-security.ps1 -AllowCloudPermissions
    ```
-5. After an approved in-place installation on an unlocked Android device, check the installed debug package with `python3 scripts/smoke-debug-startup.py` (or `py -3` on Windows). This restarts the app and checks the foreground activity, process stability, and crash log without clearing app data.
+5. After an approved in-place installation on an unlocked Android device, run `python3 scripts/smoke-debug-startup.py --apk app/build/outputs/apk/debug/app-debug.apk` (or use `py -3` on Windows). The check matches the installed APK before restarting the app, then confirms foreground activity, process stability, and absence of new crashes.
+
+Use `./scripts/verify-apk-signature.ps1 -Apk <signed-apk> -ExpectedSha256 <sha256>` to verify a signed artifact before delivery. The debug DEX check compares unminified names and is specific to debug builds. Release builds require a separate signed artifact and startup acceptance because R8 can remove and rename classes.
 
 ## License
 

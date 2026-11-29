@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Build, Lint, License Audit & Tests
@@ -39,6 +42,9 @@ jobs:
         shell: pwsh
         run: ./scripts/build-verified-debug.ps1
 
+      - name: Test the Android smoke artifact gate
+        run: python3 -B scripts/test_smoke_debug_startup.py
+
       - name: Run Detekt static analysis
         run: ./gradlew detekt --stacktrace
 
@@ -66,3 +72,38 @@ jobs:
             **/build/reports/tests/testDebugUnitTest/
             app/build/reports/licensee/
           if-no-files-found: ignore
+
+  postgres:
+    name: PostgreSQL Migration & RLS Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: pekmen_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -d pekmen_ci -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_POSTGRES: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare a disposable database and apply all migrations
+        shell: bash
+        run: |
+          docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/support/local_auth.sql
+          for migration in supabase/migrations/*.sql; do
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$migration"
+          done
+      - name: Verify database authorization and concurrent recovery writes
+        shell: bash
+        run: |
+          for fixture in supabase/tests/*.sql supabase/tests/concurrency/seed_recovery.sql; do
+            docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < "$fixture"
+          done
+          docker exec -i "$TEST_POSTGRES" pgbench -U postgres -d pekmen_ci -n -c 2 -j 2 -t 1 -f /dev/stdin < supabase/tests/concurrency/recovery.pgbench
+          docker exec -i "$TEST_POSTGRES" psql -X -U postgres -d pekmen_ci -v ON_ERROR_STOP=1 < supabase/tests/concurrency/verify_recovery.sql
