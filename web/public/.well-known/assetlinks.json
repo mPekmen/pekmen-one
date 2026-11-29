@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "net.pekmen.one.debug",
+      "sha256_cert_fingerprints": [
+        "27:7B:46:7D:84:A8:82:60:5E:6A:9D:52:E2:3C:1F:05:BB:5F:36:D3:5D:D9:72:28:02:5F:62:D5:43:50:B0:69"
+      ]
+    }
+  }
+]
