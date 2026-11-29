@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.runTest
 import net.pekmen.one.account.PersonalAccountStorage
 import net.pekmen.one.account.localLeaseIsValid
 import net.pekmen.one.core.cloud.auth.AuthSessionRecord
+import net.pekmen.one.core.data.planner.SavePlannerTaskRequest
+import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.BuiltInProfiles
 import net.pekmen.one.core.model.FocusSessionMode
@@ -50,6 +52,35 @@ class AccountStorageTest {
         } finally {
             first.database.close()
             second.database.close()
+        }
+    }
+
+    @Test
+    fun offlineChangesRemainWithTheirOwnerAfterReopeningTheDatabase() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val firstId = AccountId.parse("30e01052-8775-4c52-868f-0aa55e654f2d")
+        val secondId = AccountId.parse("41d42714-3faf-406a-86e1-b2535229491f")
+        val first = PersonalAccountStorage(context, firstId, backgroundScope)
+        val taskId = try {
+            AppContainer(context, first).plannerRepository
+                .saveTask(SavePlannerTaskRequest(title = "Synthetic offline task")).getOrThrow().id
+        } finally {
+            first.database.close()
+        }
+
+        val second = PekmenDatabase.forAccount(context, secondId)
+        val reopened = PekmenDatabase.forAccount(context, firstId)
+        try {
+            assertNull(second.plannerTaskDao().getTaskById(taskId))
+            assertEquals(0, second.syncOutboxDao().countPendingForOwner(firstId.value))
+            assertEquals(0, second.syncOutboxDao().countPendingForOwner(secondId.value))
+            val mutation = reopened.syncOutboxDao().getPendingBatchForOwner(firstId.value).single()
+            assertEquals(taskId, mutation.entityId)
+            assertEquals(firstId.value, reopened.plannerTaskDao().getTaskById(taskId)?.sync?.ownerUserId)
+            assertEquals(0, reopened.syncOutboxDao().countPendingForOwner(secondId.value))
+        } finally {
+            reopened.close()
+            second.close()
         }
     }
 
