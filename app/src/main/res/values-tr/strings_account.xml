@@ -25,6 +25,8 @@
     <string name="account_saved">Kaydedildi</string>
     <string name="account_cancel">Vazgeç</string>
     <string name="account_sign_out_hint">Kayıtlı çalışmalarınız bu cihazda korunur. Devam etmek için bu hesapla yeniden giriş yapabilirsiniz.</string>
+    <string name="account_sign_out_pending">Senkronizasyon bekleyen değişiklikleriniz var. Değişiklikler bu cihazda kalır. Senkronize etmek için aynı hesapla yeniden giriş yapabilir veya çıkışı iptal edip şimdi senkronize edebilirsiniz.</string>
+    <string name="account_sign_out_pending_unknown">Senkronizasyon durumu yükleniyor. Çıkış yaptığınızda değişiklikleriniz bu cihazda kalır.</string>
     <string name="setup_title">Pekmen One’ı kişiselleştirin</string>
     <string name="setup_progress">Adım %1$d / %2$d</string>
     <string name="setup_name">Ad</string>

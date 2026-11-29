@@ -1,5 +1,7 @@
 package net.pekmen.one.account
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import net.pekmen.one.core.cloud.auth.AuthSessionRecord
 import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
@@ -25,6 +27,8 @@ internal class PersonalCloudSync(
     )
     val pending = storage.database.syncOutboxDao().observePendingCount(storage.accountId.value)
     val setupPending = storage.preferences.recoveryPending
+    val hasPendingChanges = combine(pending, setupPending) { count, setup -> count > 0 || setup }
+        .distinctUntilChanged()
     val lastSuccessful = storage.preferences.lastCloudSync
 
     suspend fun recover(session: AuthSessionRecord): PersonalSetup? {

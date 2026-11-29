@@ -10,8 +10,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -385,9 +383,9 @@ internal class PekmenAccounts(
             syncScheduler.schedulePeriodicSync(owner)
             syncObserver?.cancel()
             syncObserver = scope.launch {
-                combine(cloud.pending, cloud.setupPending) { count, setup -> count > 0 || setup }
-                    .distinctUntilChanged()
-                    .collect { pending -> if (pending) syncScheduler.scheduleImmediateSync(owner) }
+                cloud.hasPendingChanges.collect { pending ->
+                    if (pending) syncScheduler.scheduleImmediateSync(owner)
+                }
             }
         }
         scope.launch {

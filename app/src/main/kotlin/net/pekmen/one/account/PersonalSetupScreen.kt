@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import net.pekmen.one.R
 import net.pekmen.one.core.designsystem.format.localizedName
 import net.pekmen.one.core.model.FocusProfile
@@ -139,7 +140,7 @@ internal fun PersonalSetupScreen(accounts: PekmenAccounts, active: AccountAccess
         }
     }
     if (signOutDialog) {
-        SignOutConfirmation(onDismiss = { signOutDialog = false }) {
+        SignOutConfirmation(account.cloud?.hasPendingChanges, onDismiss = { signOutDialog = false }) {
             signOutDialog = false
             action.run { accounts.signOut() }
         }
@@ -271,7 +272,7 @@ internal fun AccountProfileScreen(
         AccountActionFeedback(action)
     }
     if (confirmSignOut) {
-        SignOutConfirmation(onDismiss = { confirmSignOut = false }) {
+        SignOutConfirmation(active.account.cloud?.hasPendingChanges, onDismiss = { confirmSignOut = false }) {
             confirmSignOut = false
             action.run { accounts.signOut() }
         }
@@ -302,8 +303,14 @@ private fun FocusPreferencesEditor(
 }
 
 @Composable
-private fun SignOutConfirmation(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    ConfirmAction(R.string.auth_sign_out, R.string.account_sign_out_hint, R.string.auth_sign_out, onDismiss, onConfirm)
+internal fun SignOutConfirmation(pendingChanges: Flow<Boolean>?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val hasPendingChanges = pendingChanges?.collectAsStateWithLifecycle(initialValue = null)?.value
+    val summary = when {
+        hasPendingChanges == true -> R.string.account_sign_out_pending
+        pendingChanges != null && hasPendingChanges == null -> R.string.account_sign_out_pending_unknown
+        else -> R.string.account_sign_out_hint
+    }
+    ConfirmAction(R.string.auth_sign_out, summary, R.string.auth_sign_out, onDismiss, onConfirm)
 }
 
 @Composable
