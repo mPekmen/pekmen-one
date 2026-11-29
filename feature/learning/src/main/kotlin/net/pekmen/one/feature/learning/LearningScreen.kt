@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.pekmen.one.core.data.CompletedSessionItem
+import net.pekmen.one.core.data.SubjectTemplate
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.designsystem.icon.PekmenIcons
 import net.pekmen.one.core.model.LearningBook
@@ -74,7 +75,9 @@ fun LearningRoute(
         onCycleTopicStatus = viewModel::cycleTopicStatus,
         onFocusOnSubject = onFocusOnSubject,
         onDismissEditor = viewModel::dismissEditor,
-        onSaveSubject = viewModel::saveSubject,
+        onSaveSubject = { id, title, color, weekly, daily ->
+            viewModel.saveSubject(id, title, color, weekly, daily)
+        },
         onDeleteSubject = viewModel::deleteSubject,
         onSaveBook = viewModel::saveBook,
         onDeleteBook = viewModel::deleteBook,
@@ -83,6 +86,9 @@ fun LearningRoute(
         onViewTopicHistory = viewModel::openTopicHistory,
         onMarkSkill = viewModel::markSkillTopic,
         onSetSubjectArchived = viewModel::setSubjectArchived,
+        onSaveGermanTemplate = { title, color, weekly, daily ->
+            viewModel.saveSubject(null, title, color, weekly, daily, SubjectTemplate.GERMAN)
+        },
         topicHistory = history,
         modifier = modifier
     )
@@ -110,6 +116,7 @@ fun LearningScreen(
     onViewTopicHistory: (LearningTopic) -> Unit = {},
     onMarkSkill: (String, Boolean) -> Unit = { _, _ -> },
     onSetSubjectArchived: (String, Boolean) -> Unit = { _, _ -> },
+    onSaveGermanTemplate: ((String, Long, Int, Int) -> Unit)? = null,
     topicHistory: List<CompletedSessionItem> = emptyList(),
     modifier: Modifier = Modifier
 ) {
@@ -199,7 +206,8 @@ fun LearningScreen(
             onDismiss = onDismissEditor,
             onSave = onSaveSubject,
             onDelete = onDeleteSubject,
-            onArchive = { onSetSubjectArchived(it, true) }
+            onArchive = { onSetSubjectArchived(it, true) },
+            onSaveGermanTemplate = onSaveGermanTemplate
         )
         is LearningEditorModal.BookEditor -> BookEditorSheet(
             subjectId = modal.subjectId,

@@ -18,5 +18,6 @@
 ## Faz 2 · V2.3 öğrenme
 
 - Ders arşivleme ve geri alma tamamlandı. Arşivlenmiş ders yeni odağa kapalı, geçmişi ve içeriği korunuyor. Hesap izolasyonu, eşitleme kaydı, Türkçe geri alma ve Android kontrolleri geçti. Ana koşu 130 geçti, yapılandırmaya bağlı 1 atlandı. APK paketi 1.697 çalışma zamanı sınıfı ve imza doğrulamasından geçti.
-- Aktif iş, isteğe bağlı dil şablonu. Ardından öğrenme hedefleri ve çalışma planları geliyor.
+- İsteğe bağlı Almanca şablonu A1–C2 hedefiyle altı çalışma konusu oluşturuyor. Konular mevcut beceri izleme denetimiyle seçilebiliyor. Hesap izolasyonu, kısmi yazımda rollback ve hedef seviyesi Compose testleri geçti.
+- Aktif sonraki iş, Öğrenme'den ders bağlantılı çalışma görevi planlama. Ardından ayrıntılı öğrenme hedefleri ve çalışma planları geliyor.
 - Supabase production kurulumu kullanıcı tarafından yürütülüyor. Bu aşamada yeni Supabase migration yok. Son sunucu migration dosyası `20261129000001_v22_sync_table_grants.sql`. Room 4→5 geçişi Android'e ait.

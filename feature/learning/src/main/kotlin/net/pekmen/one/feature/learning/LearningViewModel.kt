@@ -3,6 +3,7 @@ package net.pekmen.one.feature.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import net.pekmen.one.core.data.LearningRepository
 import net.pekmen.one.core.data.SaveBookRequest
 import net.pekmen.one.core.data.SaveSubjectRequest
 import net.pekmen.one.core.data.SaveTopicRequest
+import net.pekmen.one.core.data.SubjectTemplate
 import net.pekmen.one.core.data.SystemDiagnosticsRepository
 import net.pekmen.one.core.data.UserPreferencesRepository
 import net.pekmen.one.core.model.EffectiveDayCalculator
@@ -54,6 +56,7 @@ class LearningViewModel(
     private val selectedSubjectId = MutableStateFlow<String?>(null)
     private val editorModal = MutableStateFlow<LearningEditorModal?>(null)
     private val errorRes = MutableStateFlow<Int?>(null)
+    private var subjectSave: Job? = null
 
     val topicHistory = editorModal.flatMapLatest { modal ->
         if (modal is LearningEditorModal.TopicHistory) learningRepository.observeTopicHistory(modal.topic.id)
@@ -165,16 +168,19 @@ class LearningViewModel(
         title: String,
         colorHex: Long,
         weeklyGoalMinutes: Int,
-        dailyGoalMinutes: Int? = null
+        dailyGoalMinutes: Int? = null,
+        template: SubjectTemplate? = null
     ) {
-        viewModelScope.launch {
+        if (subjectSave?.isActive == true) return
+        subjectSave = viewModelScope.launch {
             val result = learningRepository.saveSubject(
                 SaveSubjectRequest(
                     existingId = existingId,
                     title = title,
                     colorHex = colorHex,
                     weeklyGoalMinutes = weeklyGoalMinutes,
-                    dailyGoalMinutes = dailyGoalMinutes
+                    dailyGoalMinutes = dailyGoalMinutes,
+                    template = template
                 )
             )
             if (result.isSuccess) {

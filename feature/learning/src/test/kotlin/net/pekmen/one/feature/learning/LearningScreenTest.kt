@@ -7,6 +7,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToNode
 import net.pekmen.one.core.designsystem.theme.PekmenOneTheme
 import net.pekmen.one.core.model.LearningBook
@@ -101,6 +104,31 @@ class LearningScreenTest {
         composeRule.onNodeWithText("To do").assertIsDisplayed()
         composeRule.onNodeWithText("To do").performClick()
         assertEquals("topic-1", cycledTopicId)
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `German template is optional and submits the chosen target level`() {
+        var savedTitle: String? = null
+        composeRule.setContent {
+            PekmenOneTheme {
+                SubjectEditorSheet(
+                    existing = null,
+                    errorMessageRes = null,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _ -> },
+                    onDelete = {},
+                    onArchive = {},
+                    onSaveGermanTemplate = { title, _, _, _ -> savedTitle = title }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Target level").assertDoesNotExist()
+        composeRule.onNodeWithText("German study template").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("A2").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Save").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle { assertEquals("German A2", savedTitle) }
     }
 
     @Test

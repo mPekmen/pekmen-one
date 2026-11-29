@@ -8,13 +8,18 @@ import net.pekmen.one.core.model.SubjectWeeklyProgress
 import net.pekmen.one.core.model.TopicStatus
 import java.time.LocalDate
 
+enum class SubjectTemplate(val topicTitles: List<String>) {
+    GERMAN(listOf("Lesen", "Hören", "Schreiben", "Sprechen", "Grammatik", "Wortschatz"))
+}
+
 data class SaveSubjectRequest(
     val existingId: String? = null,
     val title: String,
     val colorHex: Long,
     val weeklyGoalMinutes: Int,
     val sortOrder: Int? = null,
-    val dailyGoalMinutes: Int? = null
+    val dailyGoalMinutes: Int? = null,
+    val template: SubjectTemplate? = null
 )
 
 data class SaveBookRequest(

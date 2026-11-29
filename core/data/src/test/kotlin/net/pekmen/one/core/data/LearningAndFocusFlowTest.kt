@@ -151,6 +151,45 @@ class LearningAndFocusFlowTest {
     }
 
     @Test
+    fun `German template creates an owned lesson and six ordered topics in the outbox`() = runTest {
+        val bundle = openStack()
+        val owner = "template-account"
+        bundle.dataStore.setActiveOwnerUserId(owner)
+        val request = SaveSubjectRequest(
+            title = "German A2", colorHex = 0xFF8B7CF6, weeklyGoalMinutes = 90, template = SubjectTemplate.GERMAN
+        )
+        val subject = bundle.learning.saveSubject(request).getOrThrow()
+        val topics = bundle.learning.observeTopics(subject.id).first()
+        val skillTitles = listOf("Lesen", "Hören", "Schreiben", "Sprechen", "Grammatik", "Wortschatz")
+        assertEquals(skillTitles, topics.map { it.title })
+        assertTrue(topics.all { it.ownerUserId == owner && it.status == TopicStatus.TODO })
+        assertEquals(7, bundle.database.syncOutboxDao().countPendingForOwner(owner))
+        assertTrue(bundle.learning.saveSubject(request.copy(existingId = subject.id)).isFailure)
+        assertEquals(7, bundle.database.syncOutboxDao().countPendingForOwner(owner))
+
+        bundle.dataStore.setActiveOwnerUserId("other-account")
+        assertTrue(bundle.learning.observeTopics(subject.id).first().isEmpty())
+    }
+
+    @Test
+    fun `failed template creation rolls back the subject topics and outbox`() = runTest {
+        val bundle = openStack()
+        bundle.database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_fixture_topic BEFORE INSERT ON learning_topics " +
+                "WHEN NEW.title = 'Grammatik' BEGIN SELECT RAISE(ABORT, 'Synthetic topic write failure'); END"
+        )
+        val result = bundle.learning.saveSubject(
+            SaveSubjectRequest(
+                title = "German B1", colorHex = 0xFF8B7CF6, weeklyGoalMinutes = 90, template = SubjectTemplate.GERMAN
+            )
+        )
+        assertTrue(result.isFailure)
+        assertTrue(bundle.learning.observeSubjects().first().isEmpty())
+        assertTrue(bundle.learning.observeTopics().first().isEmpty())
+        assertTrue(bundle.database.syncOutboxDao().observeOutbox().first().isEmpty())
+    }
+
+    @Test
     fun `subtopics are scoped to their lesson and survive deletion of their parent`() = runTest {
         val bundle = openStack()
         val lesson = bundle.learning.saveSubject(

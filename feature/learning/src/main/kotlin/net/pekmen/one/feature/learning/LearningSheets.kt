@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +69,8 @@ private val SUBJECT_PALETTE_COLORS = listOf(
     0xFFFB7185
 )
 
+private enum class CefrLevel { A1, A2, B1, B2, C1, C2 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubjectEditorSheet(
@@ -75,7 +79,8 @@ fun SubjectEditorSheet(
     onDismiss: () -> Unit,
     onSave: (existingId: String?, title: String, colorHex: Long, weeklyGoalMinutes: Int, dailyGoalMinutes: Int) -> Unit,
     onDelete: (String) -> Unit,
-    onArchive: (String) -> Unit
+    onArchive: (String) -> Unit,
+    onSaveGermanTemplate: ((String, Long, Int, Int) -> Unit)? = null
 ) {
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     var goalText by remember(existing?.id) {
@@ -86,6 +91,7 @@ fun SubjectEditorSheet(
         mutableLongStateOf(existing?.colorHex ?: SUBJECT_PALETTE_COLORS.first())
     }
     var confirmDelete by remember(existing?.id) { mutableStateOf(false) }
+    var templateLevel by remember(existing?.id) { mutableStateOf<CefrLevel?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -114,6 +120,10 @@ fun SubjectEditorSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
+            }
+
+            if (existing == null && onSaveGermanTemplate != null) {
+                GermanTemplateOptions(templateLevel, title, { templateLevel = it }, { title = it })
             }
 
             OutlinedTextField(
@@ -154,16 +164,62 @@ fun SubjectEditorSheet(
             SheetActionButtons(
                 onDismiss = onDismiss,
                 onSave = {
-                    onSave(
-                        existing?.id,
-                        title,
-                        selectedColor,
-                        goalText.toIntOrNull() ?: 0,
-                        dailyGoal.toIntOrNull() ?: 0
-                    )
+                    val weekly = goalText.toIntOrNull() ?: 0
+                    val daily = dailyGoal.toIntOrNull() ?: 0
+                    if (templateLevel != null && onSaveGermanTemplate != null) {
+                        onSaveGermanTemplate(title, selectedColor, weekly, daily)
+                    } else {
+                        onSave(existing?.id, title, selectedColor, weekly, daily)
+                    }
                 }
             )
             Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun GermanTemplateOptions(
+    level: CefrLevel?,
+    title: String,
+    onLevel: (CefrLevel?) -> Unit,
+    onTitle: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val suggested = level?.let { stringResource(R.string.learning_german_template_title, it.name) }
+    FilterChip(
+        selected = level != null,
+        onClick = {
+            if (level == null) {
+                if (title.isBlank()) {
+                    onTitle(context.getString(R.string.learning_german_template_title, CefrLevel.A1.name))
+                }
+                onLevel(CefrLevel.A1)
+            } else {
+                if (title == suggested) onTitle("")
+                onLevel(null)
+            }
+        },
+        label = { Text(stringResource(R.string.learning_german_template)) }
+    )
+    if (level != null) {
+        GermanTemplateLevels(level) { next ->
+            if (title.isBlank() || title == suggested) {
+                onTitle(context.getString(R.string.learning_german_template_title, next.name))
+            }
+            onLevel(next)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GermanTemplateLevels(level: CefrLevel, onSelect: (CefrLevel) -> Unit) {
+    Text(stringResource(R.string.learning_german_template_description), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.learning_language_goal_level), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CefrLevel.entries.forEach { option ->
+            FilterChip(selected = level == option, onClick = { onSelect(option) }, label = { Text(option.name) })
         }
     }
 }

@@ -291,7 +291,7 @@ internal class LearningCatalogHelper(
         ownerUserId: String?,
         now: Long
     ): LearningTopicEntity {
-        val topicCount = topicDao.observeActiveTopicsByOwner(ownerUserId).first()
+        val sortOrder = request.sortOrder ?: topicDao.observeActiveTopicsByOwner(ownerUserId).first()
             .count { it.subjectId == request.subjectId }
         val created = LearningTopicEntity(
             id = UuidV7.generate(now),
@@ -300,7 +300,7 @@ internal class LearningCatalogHelper(
             parentTopicId = request.parentTopicId,
             title = cleanedTitle,
             status = request.status.name,
-            sortOrder = request.sortOrder ?: topicCount,
+            sortOrder = sortOrder,
             sync = SyncMetadataEntity(
                 ownerUserId = ownerUserId,
                 createdAtMs = now,

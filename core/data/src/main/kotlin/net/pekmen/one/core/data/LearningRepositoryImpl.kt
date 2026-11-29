@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.database.entity.LearningBookEntity
-import net.pekmen.one.core.database.entity.LearningSubjectEntity
 import net.pekmen.one.core.database.entity.LearningTopicEntity
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
 import net.pekmen.one.core.model.EffectiveDayCalculator
@@ -107,20 +106,25 @@ class LearningRepositoryImpl(
             "Weekly goal minutes out of bounds: ${request.weeklyGoalMinutes}"
         }
         require(request.dailyGoalMinutes == null || request.dailyGoalMinutes in 0..1_440)
+        require(request.template == null || request.existingId == null) { "A template creates a new subject" }
 
         val ownerUserId = currentOwnerUserId()
         val now = timeProvider.wallTimeMs()
-        var saved: LearningSubjectEntity? = null
 
         database.withTransaction {
             val existing = request.existingId?.let { learningDao.getSubjectById(it) }
-            saved = if (existing != null) {
+            val subject = if (existing != null) {
                 catalog.updateExistingSubject(existing, cleanedTitle, request, ownerUserId, now)
             } else {
                 catalog.createNewSubject(cleanedTitle, request, ownerUserId, now)
             }
+            request.template?.topicTitles?.forEachIndexed { index, title ->
+                catalog.createNewTopic(
+                    title, SaveTopicRequest(subjectId = subject.id, title = title, sortOrder = index), ownerUserId, now
+                )
+            }
+            subject.toDomain()
         }
-        requireNotNull(saved).toDomain()
     }
 
     suspend fun ensureFirstSubject(id: String, request: SaveSubjectRequest) {
