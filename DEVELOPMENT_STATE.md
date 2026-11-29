@@ -1,5 +1,7 @@
 # Pekmen ONE geliştirme durumu
 
+Ana plan [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md) dosyasında. Aktif geliştirme Faz 2 Öğrenme kapsamındadır. Widget ve Ayarlar yeniden tasarımı Faz 3'ün başına, Planner V3 aynı faza alındı. Sports & Health Faz 4'tedir. Gelişmiş Analytics Faz 5 ve Wear OS Faz 6'dır. Motor/Garage kapsam dışıdır.
+
 ## Faz 1 · V2.2 stabilizasyonu
 
 - Dal `codex/pekmen-one-v2`. Faz 1'in son kaynak commit'i `fe6aee1`, başlangıç hotfix'i `3f5acd4`.
@@ -23,3 +25,14 @@
 - Beceri özetinde seçili dönemden bağımsız toplam net odak ve son çalışma tarihi gösteriliyor. Room sorgusu hesap kapsamını ve etkin gün sınırını koruyor. Android/JVM paketinde 134 test geçti, yapılandırmaya bağlı 1 test atlandı. Lint, Detekt, lisans, debug imzası ve 1.708 DEX sınıfı doğrulandı. APK `CLOUD_ENABLED=true`, `SYNC_ENABLED=false` ile üretildi.
 - Aktif sonraki iş kullanıcı tarafından değerlendirilen beceri yeterliliği ve günlük/haftalık beceri hedefleri. Ayrıntılı çalışma planları açık.
 - Supabase production kurulumu kullanıcı tarafından yürütülüyor. Yeni sunucu migration dosyası `20261129000002_v22_hosted_writer_identity.sql`. Yerel hosted yetki modelinde eski recovery/push RPC'leri `42501` verdi, yeni zincirde iki yetki profilinde testler geçti. Canlıda uygulanması ve PostgREST kabulü bekliyor. Operatör doğrulaması `supabase/verify/hosted_writer_identity.sql` dosyasında. Room 4→5 geçişi Android'e ait.
+
+## Görsel kabul bekleyen alanlar
+
+| Alan | Durum |
+| --- | --- |
+| Odak, günlük ilerleme ve Planlayıcı widget'ları | Faz 3 yeniden tasarımı ve Samsung One UI üzerinde 2×2, 4×2, 4×4 kullanıcı görsel onayı bekliyor. Workout widget'ı Sports kapsamına bağlı. |
+| Ayarlar | Faz 3 kategoriler, arama, eşitleme ve hesap onayı ekranlarının yeniden tasarımı ve kullanıcı görsel onayı bekliyor. |
+| Planlayıcı | Faz 3 gün, hafta, ay, ajanda ve Kanban tasarımları, taşıma ve takvim akışları için kullanıcı görsel onayı bekliyor. |
+| Odak, Öğrenme, Özet, hesap ve ilk kurulum | Ortak bileşen ve temel ekran görsel denetimi bekliyor. Sports ekranları modül açıldığında denetime katılır. |
+
+Screenshot ve UI regresyon sonuçları kullanıcı görsel onayından ayrı kaydedilir. Gerçek cihaz kurulumu, canlı Supabase işlemleri ve GitHub push için kullanıcı onayı geçerlidir.
