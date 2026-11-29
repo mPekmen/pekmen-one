@@ -20,3 +20,6 @@ Browser-local timer supports stopwatch, custom countdown, and manual-transition 
 Learning CRUD (non-destructive archive for subjects), book progress and topics; planner day/week/month/agenda and non-recurring task completion; period analytics; recovery revision-checked account/goal and skill selection; focus links and optional review. New learning and planner mutations persist in owner-scoped browser storage with explicit retry. This is not a full offline database, cross-tab lock or autonomous sync engine. Existing recurring tasks are displayed without implementing series completion. No external calendar writes, sports schema, native widget parity or service worker. Verify all writes with synthetic users and the Android client before production. No migration or deployment in this commit.
 
 Run `npm test` with a recent Node 22+ runtime for domain helper tests. Theme and day rollover use existing recovery preferences. All tests still require execution; no production deployment.
+
+## v1.1.0 development target
+See [RELEASE_1_1_0.md](RELEASE_1_1_0.md) for the complete design, reliability, feature and release checklist. Install dependencies before building; the shared Select uses Radix. Version 1.1.0 is a development target until acceptance passes. No production release or tag yet.
