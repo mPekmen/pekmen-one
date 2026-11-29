@@ -126,7 +126,7 @@ fun PlannerScreenRoute(
     Box(modifier = modifier.fillMaxSize()) {
         PlannerScreen(
             state = state,
-            onAddTask = viewModel::openCreateTask,
+            onAddTask = { viewModel.openCreateTask() },
             onEditTask = viewModel::openEditTask,
             onDismissEditor = viewModel::dismissEditor,
             onSaveTask = viewModel::saveTask,
@@ -319,7 +319,8 @@ fun PlannerScreen(
             onDismiss = onDismissEditor,
             onSave = onSaveTask,
             onCancelTask = onCancelTask,
-            onDeleteTask = onDeleteTask
+            onDeleteTask = onDeleteTask,
+            initialSubjectId = state.initialTaskSubjectId
         )
     }
 }

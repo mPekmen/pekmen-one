@@ -58,7 +58,8 @@ import java.text.NumberFormat
 fun LearningRoute(
     viewModel: LearningViewModel,
     onFocusOnSubject: (subjectId: String, bookId: String?, topicId: String?) -> Unit = { _, _, _ -> },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPlanSubject: ((String) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val history by viewModel.topicHistory.collectAsStateWithLifecycle()
@@ -74,6 +75,7 @@ fun LearningRoute(
         onEditTopic = viewModel::openEditTopic,
         onCycleTopicStatus = viewModel::cycleTopicStatus,
         onFocusOnSubject = onFocusOnSubject,
+        onPlanSubject = onPlanSubject,
         onDismissEditor = viewModel::dismissEditor,
         onSaveSubject = { id, title, color, weekly, daily ->
             viewModel.saveSubject(id, title, color, weekly, daily)
@@ -117,6 +119,7 @@ fun LearningScreen(
     onMarkSkill: (String, Boolean) -> Unit = { _, _ -> },
     onSetSubjectArchived: (String, Boolean) -> Unit = { _, _ -> },
     onSaveGermanTemplate: ((String, Long, Int, Int) -> Unit)? = null,
+    onPlanSubject: ((String) -> Unit)? = null,
     topicHistory: List<CompletedSessionItem> = emptyList(),
     modifier: Modifier = Modifier
 ) {
@@ -177,6 +180,7 @@ fun LearningScreen(
                             )
                         },
                         onAddBook = { onAddBook(progress.subject.id) },
+                        onPlan = onPlanSubject?.let { plan -> { plan(progress.subject.id) } },
                         onEditBook = onEditBook,
                         onStepBookPage = onStepBookPage,
                         onAddTopic = { onAddTopic(progress.subject.id) },
@@ -296,6 +300,7 @@ private fun SubjectProgressCard(
     onEditSubject: () -> Unit,
     onFocus: () -> Unit,
     onAddBook: () -> Unit,
+    onPlan: (() -> Unit)?,
     onEditBook: (LearningBook) -> Unit,
     onStepBookPage: (LearningBook, Int) -> Unit,
     onAddTopic: () -> Unit,
@@ -392,6 +397,10 @@ private fun SubjectProgressCard(
                         .fillMaxWidth()
                         .height(8.dp)
                 )
+            }
+
+            if (onPlan != null) {
+                TextButton(onClick = onPlan) { Text(stringResource(R.string.learning_plan_study)) }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

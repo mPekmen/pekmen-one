@@ -33,6 +33,7 @@ data class PlannerUiState(
     val calendarBannerDismissed: Boolean = false,
     val isEditorOpen: Boolean = false,
     val editingTask: PlannerTask? = null,
+    val initialTaskSubjectId: String? = null,
     val editorErrorRes: Int? = null,
     val nowWallMs: Long = 0L,
     val zoneId: ZoneId = ZoneId.systemDefault(),
@@ -93,6 +94,7 @@ class PlannerViewModel(
             calendarBannerDismissed = dismissed,
             isEditorOpen = editor.isOpen,
             editingTask = editor.editingTask,
+            initialTaskSubjectId = editor.initialSubjectId,
             editorErrorRes = editor.errorRes,
             nowWallMs = nowMs,
             zoneId = zone,
@@ -143,12 +145,12 @@ class PlannerViewModel(
         }
     }
 
-    fun openCreateTask() {
-        editorState.value = EditorModalState(isOpen = true, editingTask = null, errorRes = null)
+    fun openCreateTask(subjectId: String? = null) {
+        editorState.value = EditorModalState(isOpen = true, initialSubjectId = subjectId)
     }
 
     fun openEditTask(task: PlannerTask) {
-        editorState.value = EditorModalState(isOpen = true, editingTask = task, errorRes = null)
+        editorState.value = EditorModalState(isOpen = true, editingTask = task, initialSubjectId = task.subjectId)
     }
 
     fun dismissEditor() {
@@ -209,6 +211,7 @@ class PlannerViewModel(
     private data class EditorModalState(
         val isOpen: Boolean = false,
         val editingTask: PlannerTask? = null,
+        val initialSubjectId: String? = null,
         val errorRes: Int? = null
     )
 

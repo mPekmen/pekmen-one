@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="learning_plan_study">Plan study</string>
     <string name="learning_title">Learning</string>
     <string name="learning_add_subject">New subject</string>
     <string name="learning_empty_title">Organize what you study</string>

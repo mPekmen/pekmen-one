@@ -19,5 +19,6 @@
 
 - Ders arşivleme ve geri alma tamamlandı. Arşivlenmiş ders yeni odağa kapalı, geçmişi ve içeriği korunuyor. Hesap izolasyonu, eşitleme kaydı, Türkçe geri alma ve Android kontrolleri geçti. Ana koşu 130 geçti, yapılandırmaya bağlı 1 atlandı. APK paketi 1.697 çalışma zamanı sınıfı ve imza doğrulamasından geçti.
 - İsteğe bağlı Almanca şablonu A1–C2 hedefiyle altı çalışma konusu oluşturuyor. Konular mevcut beceri izleme denetimiyle seçilebiliyor. Hesap izolasyonu, kısmi yazımda rollback ve hedef seviyesi Compose testleri geçti.
-- Aktif sonraki iş, Öğrenme'den ders bağlantılı çalışma görevi planlama. Ardından ayrıntılı öğrenme hedefleri ve çalışma planları geliyor.
+- Öğrenme'den Planlayıcı'ya geçiş ders seçili yeni görev taslağını açıyor. Kullanıcı kaydettiğinde ders bağlantısı Room'da korunuyor. Compose/Room akışı dahil Android koşusunda 23 test geçti ve yapılandırmaya bağlı 1 test atlandı. Lint, Detekt, lisans, debug imzası ve 1.702 DEX sınıfı doğrulandı.
+- Aktif sonraki iş beceri istatistiklerini geliştirmek. Ayrıntılı öğrenme hedefleri ve çalışma planları açık.
 - Supabase production kurulumu kullanıcı tarafından yürütülüyor. Yeni sunucu migration dosyası `20261129000002_v22_hosted_writer_identity.sql`. Yerel hosted yetki modelinde eski recovery/push RPC'leri `42501` verdi, yeni zincirde iki yetki profilinde testler geçti. Canlıda uygulanması ve PostgREST kabulü bekliyor. Operatör doğrulaması `supabase/verify/hosted_writer_identity.sql` dosyasında. Room 4→5 geçişi Android'e ait.

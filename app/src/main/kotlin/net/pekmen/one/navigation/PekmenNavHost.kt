@@ -83,6 +83,7 @@ fun PekmenAppShell(
     val currentDestination = backStackEntry?.destination
     var pendingFocusLink by remember { mutableStateOf<SessionLearningLink?>(null) }
     var pendingHistoryTask by remember { mutableStateOf<String?>(null) }
+    var pendingStudySubject by remember { mutableStateOf<String?>(null) }
 
     val navigateToTopLevel: (Any) -> Unit = { route ->
         navController.navigate(route) {
@@ -154,6 +155,12 @@ fun PekmenAppShell(
                             bookStartPage = null
                         )
                         navigateToTopLevel(FocusRoute)
+                    },
+                    onPlanSubject = plannerRepository?.let {
+                        { subjectId ->
+                            pendingStudySubject = subjectId
+                            navigateToTopLevel(PlannerRoute)
+                        }
                     }
                 )
             }
@@ -166,12 +173,18 @@ fun PekmenAppShell(
                             calendarInsertGateway = calendarInsertGateway
                         )
                     }
-                    LaunchedEffect(taskToOpen, pendingHistoryTask) {
-                        val id = taskToOpen ?: pendingHistoryTask ?: return@LaunchedEffect
-                        plannerRepository.getTaskById(id)?.let(vm::openEditTask)
-                        if (taskToOpen != null) onTaskOpened()
-                        pendingHistoryTask = null
-                    }
+                    PlannerLaunchEffect(
+                        plannerRepository = plannerRepository,
+                        viewModel = vm,
+                        taskToOpen = taskToOpen,
+                        historyTask = pendingHistoryTask,
+                        subjectToPlan = pendingStudySubject,
+                        onTaskOpened = onTaskOpened,
+                        onConsumed = {
+                            pendingHistoryTask = null
+                            pendingStudySubject = null
+                        }
+                    )
                     PlannerScreenRoute(
                         viewModel = vm,
                         calendarEventToChoose = calendarEventToChoose,
@@ -263,6 +276,28 @@ fun PekmenAppShell(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlannerLaunchEffect(
+    plannerRepository: PlannerRepository,
+    viewModel: PlannerViewModel,
+    taskToOpen: String?,
+    historyTask: String?,
+    subjectToPlan: String?,
+    onTaskOpened: () -> Unit,
+    onConsumed: () -> Unit
+) {
+    LaunchedEffect(taskToOpen, historyTask, subjectToPlan) {
+        val taskId = taskToOpen ?: historyTask
+        if (taskId != null) {
+            plannerRepository.getTaskById(taskId)?.let(viewModel::openEditTask)
+            if (taskToOpen != null) onTaskOpened()
+        } else {
+            subjectToPlan?.let(viewModel::openCreateTask)
+        }
+        onConsumed()
     }
 }
 

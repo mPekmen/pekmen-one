@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="learning_plan_study">Çalışma planla</string>
     <string name="learning_title">Öğrenme</string>
     <string name="learning_add_subject">Yeni ders</string>
     <string name="learning_empty_title">Çalıştığınız konuları düzenleyin</string>

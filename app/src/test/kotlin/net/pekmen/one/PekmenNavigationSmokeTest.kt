@@ -1,6 +1,7 @@
 package net.pekmen.one
 
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -10,9 +11,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import net.pekmen.one.core.data.SaveSubjectRequest
+import net.pekmen.one.core.data.planner.PlannerRepository
+import net.pekmen.one.core.data.planner.SavePlannerTaskRequest
 import net.pekmen.one.core.designsystem.theme.PekmenOneTheme
+import net.pekmen.one.core.model.PlannerTask
 import net.pekmen.one.navigation.PekmenAppShell
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +39,15 @@ class PekmenNavigationSmokeTest {
     @Config(qualifiers = "en")
     fun `navigates across M1 screens in English`() {
         val app = ApplicationProvider.getApplicationContext<PekmenApplication>()
+        val submitStarted = CompletableDeferred<SavePlannerTaskRequest>()
+        val savedTask = CompletableDeferred<Result<PlannerTask>>()
+        val planner = app.container.plannerRepository
+        val recordingPlanner = object : PlannerRepository by planner {
+            override suspend fun saveTask(request: SavePlannerTaskRequest): Result<PlannerTask> {
+                submitStarted.complete(request)
+                return planner.saveTask(request).also { savedTask.complete(it) }
+            }
+        }
         composeRule.setContent {
             PekmenOneTheme {
                 PekmenAppShell(
@@ -37,7 +56,7 @@ class PekmenNavigationSmokeTest {
                     profileRepository = app.container.profileRepository,
                     historyRepository = app.container.historyRepository,
                     learningRepository = app.container.learningRepository,
-                    plannerRepository = app.container.plannerRepository,
+                    plannerRepository = recordingPlanner,
                     calendarInsertGateway = app.container.calendarInsertGateway,
                     userPreferencesRepository = app.container.userPreferencesRepository,
                     diagnosticsRepository = app.container.diagnosticsRepository,
@@ -73,6 +92,34 @@ class PekmenNavigationSmokeTest {
         composeRule.onNodeWithText("Offline mode active (cloud sync gated)").assertIsDisplayed()
         composeRule.onNodeWithText("Settings").performClick()
         composeRule.onNodeWithText("Dark (Midnight Violet)").assertIsDisplayed()
+
+        val subject = runBlocking {
+            app.container.learningRepository.saveSubject(
+                SaveSubjectRequest(title = "Geometry", colorHex = 0xFF8B7CF6, weeklyGoalMinutes = 90)
+            ).getOrThrow()
+        }
+        composeRule.onNodeWithText("Learning").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("Plan study").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Plan study").performScrollTo().performClick()
+        composeRule.onNodeWithText("Task title").performTextInput("Review triangles")
+        composeRule.onNodeWithText("Review triangles").assertExists()
+        composeRule.onNodeWithText("Save").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        check(submitStarted.isCompleted) { "The Planner editor did not submit the task" }
+        val submitted = runBlocking { submitStarted.await() }
+        assertEquals(subject.id, submitted.subjectId)
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.waitForIdle()
+            savedTask.isCompleted
+        }
+        val result = runBlocking { savedTask.await().getOrThrow() }
+        val planned = runBlocking {
+            checkNotNull(planner.getTaskById(result.id))
+        }
+        assertEquals("Review triangles", planned.title)
+        assertEquals(subject.id, planned.subjectId)
     }
 
     @Test

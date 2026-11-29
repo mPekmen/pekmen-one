@@ -80,14 +80,15 @@ fun TaskEditorSheet(
     onDismiss: () -> Unit,
     onSave: (SavePlannerTaskRequest) -> Unit,
     onCancelTask: (String) -> Unit,
-    onDeleteTask: (String) -> Unit
+    onDeleteTask: (String) -> Unit,
+    initialSubjectId: String? = existingTask?.subjectId
 ) {
     val todayDate = Instant.ofEpochMilli(nowWallMs).atZone(zoneId).toLocalDate()
     val initialDueZoned = existingTask?.dueAtWallMs?.let { Instant.ofEpochMilli(it).atZone(zoneId) }
 
     var titleText by remember(existingTask?.id) { mutableStateOf(existingTask?.title.orEmpty()) }
     var notesText by remember(existingTask?.id) { mutableStateOf(existingTask?.notes.orEmpty()) }
-    var selectedSubjectId by remember(existingTask?.id) { mutableStateOf(existingTask?.subjectId) }
+    var selectedSubjectId by remember(existingTask?.id, initialSubjectId) { mutableStateOf(initialSubjectId) }
     var priority by remember(existingTask?.id) { mutableIntStateOf(existingTask?.priority ?: 1) }
     var recurrenceRule by remember(existingTask?.id) {
         mutableStateOf(existingTask?.recurrenceRule ?: TaskRecurrenceRule.NONE)
