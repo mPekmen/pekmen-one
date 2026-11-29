@@ -18,7 +18,8 @@ interface PlannerRepository {
     suspend fun cancelTask(taskId: String): Result<PlannerTask>
     suspend fun softDeleteTask(taskId: String): Result<Unit>
     suspend fun rescheduleAllPendingReminders(): Int
-    suspend fun handleReminderFired(taskId: String)
+    suspend fun observeAndReconcileReminders(ownerUserId: String)
+    suspend fun handleReminderFired(taskId: String, triggerAtWallMs: Long?)
     fun readCalendarEvents(beginWallMs: Long, endWallMs: Long): CalendarReadResult
 }
 

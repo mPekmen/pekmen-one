@@ -73,6 +73,7 @@ internal class PekmenAccounts(
     private var recovery: AuthSessionRecord? = null
     private var expiry: Job? = null
     private var syncObserver: Job? = null
+    private var reminderObserver: Job? = null
 
     val access = accessState.asStateFlow()
     val syncStatus = syncState.asStateFlow()
@@ -387,12 +388,16 @@ internal class PekmenAccounts(
                     if (pending) syncScheduler.scheduleImmediateSync(owner)
                 }
             }
+            reminderObserver?.cancel()
+            reminderObserver = scope.launch {
+                active.account.container.plannerRepository.observeAndReconcileReminders(owner)
+            }
         }
         scope.launch {
             withReadyAccount { account ->
                 val container = account.container
                 container.sessionRepository.reconcileActiveSessionAfterBootOrWake()
-                container.plannerRepository.rescheduleAllPendingReminders()
+                if (account.cloud == null) container.plannerRepository.rescheduleAllPendingReminders()
                 FocusQuickSettingsTileService.requestTileUpdate(context)
             }
         }
@@ -402,6 +407,7 @@ internal class PekmenAccounts(
         val previous = (accessState.value as? AccountAccess.Personal)?.account
         accessState.value = AccountAccess.SignedOut
         syncObserver?.cancel()
+        reminderObserver?.cancel()
         syncScheduler.cancelSync()
         syncState.value = PersonalSyncStatus()
         session = null

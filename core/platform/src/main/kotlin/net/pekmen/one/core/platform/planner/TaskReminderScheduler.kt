@@ -33,6 +33,7 @@ class TaskReminderScheduler(
         val pendingIntent = buildBroadcastPendingIntent(
             taskId = taskId,
             title = title,
+            triggerAtWallMs = triggerAtWallMs,
             flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
 
@@ -139,13 +140,15 @@ class TaskReminderScheduler(
     private fun buildBroadcastPendingIntent(
         taskId: String,
         title: String?,
-        flags: Int
+        flags: Int,
+        triggerAtWallMs: Long? = null
     ): PendingIntent? {
         val intent = Intent(context, TaskReminderReceiver::class.java).apply {
             action = TaskReminderReceiver.ACTION_TASK_REMINDER
             data = Uri.fromParts(REMINDER_URI_SCHEME, "${ownerId.orEmpty()}/$taskId", null)
             putExtra(TaskReminderReceiver.EXTRA_TASK_ID, taskId)
             putExtra(TaskReminderReceiver.EXTRA_OWNER_ID, ownerId)
+            triggerAtWallMs?.let { putExtra(TaskReminderReceiver.EXTRA_TRIGGER_AT, it) }
             if (title != null) {
                 putExtra(TaskReminderReceiver.EXTRA_TASK_TITLE, title)
             }

@@ -44,8 +44,8 @@ class PlannerTriggerAdapter(
     private val plannerRepository: PlannerRepository
 ) : TaskReminderTriggerHandler {
 
-    override suspend fun handleTaskReminderFired(taskId: String) {
-        plannerRepository.handleReminderFired(taskId)
+    override suspend fun handleTaskReminderFired(taskId: String, triggerAtWallMs: Long?) {
+        plannerRepository.handleReminderFired(taskId, triggerAtWallMs)
     }
 
     override suspend fun handleBootOrPackageReplaced() {

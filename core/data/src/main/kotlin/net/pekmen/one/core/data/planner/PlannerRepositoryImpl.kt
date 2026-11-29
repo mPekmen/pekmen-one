@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.pekmen.one.core.database.PekmenDatabase
+import net.pekmen.one.core.database.dao.PlannerReminder
 import net.pekmen.one.core.database.entity.PlannerTaskEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
 import net.pekmen.one.core.database.entity.SyncOutboxEntity
@@ -337,13 +338,44 @@ class PlannerRepositoryImpl(
             scheduledCount
         }
 
-    override suspend fun handleReminderFired(taskId: String) {
-        val ownerId = currentOwnerUserId()
-        val task = plannerTaskDao.getTaskById(taskId) ?: return
-        if (task.sync.deletedAtMs != null) return
-        if (task.sync.ownerUserId != ownerId) return
-        if (task.status != TaskStatus.OPEN.name) return
-        reminderGateway.showReminderNotification(taskId = task.id, title = task.title)
+    override suspend fun observeAndReconcileReminders(ownerUserId: String) {
+        var previous = emptyMap<String, PlannerReminder>()
+        plannerTaskDao.observeRemindersByOwner(ownerUserId).distinctUntilChanged().collect { rows ->
+            val current = rows.associateBy(PlannerReminder::id)
+            stateMutex.withLock {
+                if (currentOwnerUserId() != ownerUserId) return@withLock
+                reconcileReminderSnapshot(previous, current)
+                previous = current
+            }
+        }
+    }
+
+    private fun reconcileReminderSnapshot(
+        previous: Map<String, PlannerReminder>,
+        current: Map<String, PlannerReminder>
+    ) {
+        for ((id, old) in previous) {
+            if (current[id] != old) reminderGateway.cancelReminder(id)
+        }
+        val now = timeProvider.wallTimeMs()
+        for ((id, task) in current) {
+            if (task != previous[id] && task.triggerAtWallMs > now) {
+                reminderGateway.scheduleReminder(id, task.title, task.triggerAtWallMs)
+            }
+        }
+    }
+
+    override suspend fun handleReminderFired(taskId: String, triggerAtWallMs: Long?) {
+        if (triggerAtWallMs == null || triggerAtWallMs > timeProvider.wallTimeMs()) return
+        stateMutex.withLock {
+            val ownerId = currentOwnerUserId()
+            val task = plannerTaskDao.getTaskById(taskId) ?: return@withLock
+            if (task.sync.ownerUserId == ownerId && task.status == TaskStatus.OPEN.name &&
+                task.reminderAtWallMs == triggerAtWallMs
+            ) {
+                reminderGateway.showReminderNotification(taskId = task.id, title = task.title)
+            }
+        }
     }
 
     override fun readCalendarEvents(beginWallMs: Long, endWallMs: Long): CalendarReadResult {

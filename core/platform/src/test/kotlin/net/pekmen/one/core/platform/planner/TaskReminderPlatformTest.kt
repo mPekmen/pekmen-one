@@ -51,6 +51,7 @@ class TaskReminderPlatformTest {
         assertEquals(1, shadowAlarm.scheduledAlarms.size)
         val remainingIntent = Shadows.shadowOf(shadowAlarm.scheduledAlarms.first().operation).savedIntent
         assertEquals("task-2", remainingIntent.getStringExtra(TaskReminderReceiver.EXTRA_TASK_ID))
+        assertEquals(3_000_000L, remainingIntent.getLongExtra(TaskReminderReceiver.EXTRA_TRIGGER_AT, 0L))
 
         scheduler.showReminderNotification("task-2", "Practice quiz")
         val notifManager = app.getSystemService(NotificationManager::class.java)
@@ -74,10 +75,12 @@ class TaskReminderPlatformTest {
         app.handler.latch = CountDownLatch(1)
         val validIntent = Intent(TaskReminderReceiver.ACTION_TASK_REMINDER).apply {
             putExtra(TaskReminderReceiver.EXTRA_TASK_ID, "task-99")
+            putExtra(TaskReminderReceiver.EXTRA_TRIGGER_AT, 3_000_000L)
         }
         receiver.onReceive(app, validIntent)
         assertTrue(app.handler.latch.await(2, TimeUnit.SECONDS))
         assertEquals(listOf("task-99"), app.handler.firedTaskIds)
+        assertEquals(3_000_000L, app.handler.triggerAtWallMs)
     }
 
     @Test
@@ -120,12 +123,14 @@ class TaskReminderPlatformTest {
 
     class RecordingHandler : TaskReminderTriggerHandler {
         val firedTaskIds = mutableListOf<String>()
+        var triggerAtWallMs: Long? = null
 
         @Volatile
         var latch: CountDownLatch = CountDownLatch(1)
 
-        override suspend fun handleTaskReminderFired(taskId: String) {
+        override suspend fun handleTaskReminderFired(taskId: String, triggerAtWallMs: Long?) {
             firedTaskIds.add(taskId)
+            this.triggerAtWallMs = triggerAtWallMs
             latch.countDown()
         }
 

@@ -75,7 +75,7 @@ class FakeBootTaskReminderApp : Application(), FocusTriggerProvider, TaskReminde
     }
 
     override fun taskReminderTriggerHandler(): TaskReminderTriggerHandler = object : TaskReminderTriggerHandler {
-        override suspend fun handleTaskReminderFired(taskId: String) = Unit
+        override suspend fun handleTaskReminderFired(taskId: String, triggerAtWallMs: Long?) = Unit
         override suspend fun handleBootOrPackageReplaced() {
             taskBootCalls.incrementAndGet()
             latch.countDown()

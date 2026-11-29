@@ -139,12 +139,12 @@ class PekmenApplication :
     }
 
     override fun taskReminderTriggerHandler(): TaskReminderTriggerHandler = object : TaskReminderTriggerHandler {
-        override suspend fun handleTaskReminderFired(taskId: String) = Unit
+        override suspend fun handleTaskReminderFired(taskId: String, triggerAtWallMs: Long?) = Unit
 
-        override suspend fun handleAccountReminderFired(taskId: String, ownerId: String?) {
+        override suspend fun handleAccountReminderFired(taskId: String, ownerId: String?, triggerAtWallMs: Long?) {
             accounts.withReadyAccount { account ->
                 if (account.id.value == ownerId) {
-                    account.container.taskReminderTriggerHandler.handleTaskReminderFired(taskId)
+                    account.container.taskReminderTriggerHandler.handleTaskReminderFired(taskId, triggerAtWallMs)
                 }
             }
         }

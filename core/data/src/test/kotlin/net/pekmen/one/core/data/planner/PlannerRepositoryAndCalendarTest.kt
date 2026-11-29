@@ -13,7 +13,9 @@ import android.net.Uri
 import android.provider.CalendarContract
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.pekmen.one.core.database.PekmenDatabase
@@ -364,6 +366,63 @@ class PlannerRepositoryAndCalendarTest {
     }
 
     @Test
+    fun `remote planner rows reconcile account alarms after commit`() = runTest {
+        val repo = buildRepo(this)
+        val owner = "account-a"
+        val now = fakeTime.wallTimeMs()
+        dataStore.setActiveOwnerUserId(owner)
+        val task = PlannerTaskEntity(
+            id = "remote-task", title = "Review notes", reminderAtWallMs = now + 1000,
+            sync = SyncMetadataEntity(ownerUserId = owner, createdAtMs = now, clientUpdatedAtMs = now)
+        )
+        val dao = database.plannerTaskDao()
+        dao.upsertTask(task)
+        dao.upsertTask(task.copy(id = "other-task", sync = task.sync.copy(ownerUserId = "account-b")))
+        val updates = Channel<String>(Channel.UNLIMITED)
+        fakeReminders.onChange = { updates.trySend(it) }
+        backgroundScope.launch { repo.observeAndReconcileReminders(owner) }
+
+        assertEquals("schedule:remote-task", updates.receive())
+        val moved = task.copy(title = "Review new notes", reminderAtWallMs = now + 4000)
+        dao.upsertTask(moved)
+        assertEquals("cancel:remote-task", updates.receive())
+        assertEquals("schedule:remote-task", updates.receive())
+        assertEquals(ScheduledCall(task.id, moved.title, now + 4000), fakeReminders.scheduled.last())
+
+        dao.upsertTask(moved.copy(reminderAtWallMs = null))
+        assertEquals("cancel:remote-task", updates.receive())
+        dao.upsertTask(moved)
+        assertEquals("schedule:remote-task", updates.receive())
+        dao.upsertTask(moved.copy(sync = moved.sync.copy(deletedAtMs = now)))
+        assertEquals("cancel:remote-task", updates.receive())
+        assertEquals(listOf("remote-task"), fakeReminders.scheduled.map { it.taskId }.distinct())
+    }
+
+    @Test
+    fun `alarm delivery checks current account schedule and ignores stale broadcasts`() = runTest {
+        val repo = buildRepo(this)
+        val now = fakeTime.wallTimeMs()
+        dataStore.setActiveOwnerUserId("account-a")
+        val task = PlannerTaskEntity(
+            id = "remote-task", title = "Current title", reminderAtWallMs = now,
+            sync = SyncMetadataEntity(ownerUserId = "account-a", createdAtMs = now, clientUpdatedAtMs = now)
+        )
+        database.plannerTaskDao().upsertTask(task)
+        repo.handleReminderFired(task.id, null)
+        repo.handleReminderFired(task.id, now - 1000)
+        repo.handleReminderFired(task.id, now + 1000)
+        dataStore.setActiveOwnerUserId("account-b")
+        repo.handleReminderFired(task.id, now)
+        assertTrue(fakeReminders.shownNotifications.isEmpty())
+
+        dataStore.setActiveOwnerUserId("account-a")
+        repo.handleReminderFired(task.id, now)
+        database.plannerTaskDao().upsertTask(task.copy(reminderAtWallMs = null))
+        repo.handleReminderFired(task.id, now)
+        assertEquals(listOf(task.id to task.title), fakeReminders.shownNotifications)
+    }
+
+    @Test
     fun `calendar permission denied fallback preserves tasks and granted reads instances and insert extras`() =
         runTest {
             val repo = buildRepo(this)
@@ -507,16 +566,19 @@ class PlannerRepositoryAndCalendarTest {
     )
 
     private class FakeTaskReminderGateway : TaskReminderGateway {
+        var onChange: (String) -> Unit = {}
         val scheduled = mutableListOf<ScheduledCall>()
         val cancelledIds = mutableListOf<String>()
         val shownNotifications = mutableListOf<Pair<String, String>>()
 
         override fun scheduleReminder(taskId: String, title: String, triggerAtWallMs: Long) {
             scheduled.add(ScheduledCall(taskId, title, triggerAtWallMs))
+            onChange("schedule:$taskId")
         }
 
         override fun cancelReminder(taskId: String) {
             cancelledIds.add(taskId)
+            onChange("cancel:$taskId")
         }
 
         override fun showReminderNotification(taskId: String, title: String) {

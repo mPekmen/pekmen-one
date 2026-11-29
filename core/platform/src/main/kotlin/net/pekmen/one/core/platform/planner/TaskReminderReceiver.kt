@@ -34,7 +34,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
             try {
                 provider.taskReminderTriggerHandler().handleAccountReminderFired(
                     taskId,
-                    intent.getStringExtra(EXTRA_OWNER_ID)
+                    intent.getStringExtra(EXTRA_OWNER_ID),
+                    intent.getLongExtra(EXTRA_TRIGGER_AT, 0L).takeIf { it > 0L }
                 )
             } finally {
                 pendingResult?.finish()
@@ -47,13 +48,15 @@ class TaskReminderReceiver : BroadcastReceiver() {
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_TASK_TITLE = "extra_task_title"
         const val EXTRA_OWNER_ID = "extra_task_owner_id"
+        const val EXTRA_TRIGGER_AT = "extra_task_trigger_at"
     }
 }
 
 interface TaskReminderTriggerHandler {
-    suspend fun handleTaskReminderFired(taskId: String)
+    suspend fun handleTaskReminderFired(taskId: String, triggerAtWallMs: Long?)
     suspend fun handleBootOrPackageReplaced()
-    suspend fun handleAccountReminderFired(taskId: String, ownerId: String?) = handleTaskReminderFired(taskId)
+    suspend fun handleAccountReminderFired(taskId: String, ownerId: String?, triggerAtWallMs: Long?) =
+        handleTaskReminderFired(taskId, triggerAtWallMs)
 }
 
 interface TaskReminderTriggerProvider {

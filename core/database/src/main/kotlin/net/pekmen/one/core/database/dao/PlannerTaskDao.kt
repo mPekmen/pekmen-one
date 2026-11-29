@@ -32,6 +32,13 @@ interface PlannerTaskDao {
     suspend fun getPendingReminderTasksByOwner(afterWallMs: Long, ownerUserId: String?): List<PlannerTaskEntity>
 
     @Query(
+        "SELECT id, title, reminder_at_wall_ms AS triggerAtWallMs FROM planner_tasks " +
+            "WHERE owner_user_id = :ownerUserId AND deleted_at_ms IS NULL " +
+            "AND status = 'OPEN' AND reminder_at_wall_ms IS NOT NULL ORDER BY id"
+    )
+    fun observeRemindersByOwner(ownerUserId: String): Flow<List<PlannerReminder>>
+
+    @Query(
         "SELECT * FROM planner_tasks " +
             "WHERE deleted_at_ms IS NULL AND status = 'OPEN' AND reminder_at_wall_ms > :afterWallMs " +
             "ORDER BY reminder_at_wall_ms ASC"
@@ -66,3 +73,5 @@ interface PlannerTaskDao {
     )
     suspend fun claimGuestTasks(ownerUserId: String, updatedAtMs: Long): Int
 }
+
+data class PlannerReminder(val id: String, val title: String, val triggerAtWallMs: Long)
