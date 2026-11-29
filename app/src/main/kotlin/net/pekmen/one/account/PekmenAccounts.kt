@@ -311,6 +311,7 @@ internal class PekmenAccounts(
         val storage = accountStorage.getOrPut(id) { PersonalAccountStorage(context, id, scope) }
         val container = AppContainer(context, storage)
         container.profileRepository.ensureSeeded()
+        container.backupPortabilityService.resumePendingPreferencesRestore()
         val local = container.userPreferencesDataStore.personalSetup.first()
         val cloud = syncConfig?.let { PersonalCloudSync(it, storage, SystemTimeProvider(context)) }
         val publicAccount = ActiveAccount(id, record.email, record.displayName, container, cloud)

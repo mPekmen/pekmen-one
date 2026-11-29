@@ -96,6 +96,21 @@ class UserPreferencesDataStoreTest {
     }
 
     @Test
+    fun `replaying completed backup preferences preserves subsequent edits`() = runTest {
+        val file = File(tempFolder.newFolder(), "backup-replay.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = UserPreferencesDataStore(store)
+        val backup = UserPreferences(themePreference = ThemePreference.DARK)
+        repo.restoreBackupPreferences(backup, weekdayGoals = null, skillTopicIds = null, restoreId = "restore-a")
+        repo.setThemePreference(ThemePreference.LIGHT)
+
+        repo.restoreBackupPreferences(backup, weekdayGoals = null, skillTopicIds = null, restoreId = "restore-a")
+        assertEquals(ThemePreference.LIGHT, repo.portablePreferences.first().theme)
+        repo.restoreBackupPreferences(backup, weekdayGoals = null, skillTopicIds = null, restoreId = "restore-b")
+        assertEquals(ThemePreference.DARK, repo.portablePreferences.first().theme)
+    }
+
+    @Test
     fun `confirmed recovery keeps account goals and retains edits made during upload`() = runTest {
         val file = File(tempFolder.newFolder(), "recovery.preferences_pb")
         val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }

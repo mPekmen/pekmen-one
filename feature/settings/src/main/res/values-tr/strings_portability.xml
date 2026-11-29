@@ -13,6 +13,7 @@
     <string name="portability_export_csv_success">CSV dosyası başarıyla dışa aktarıldı.</string>
     <string name="portability_restore_success_title">Geri yükleme tamamlandı (şema v%1$s)</string>
     <string name="portability_restore_reminders_warning">Görev hatırlatıcıları yeniden zamanlanamadı. Planlayıcı’da hatırlatıcıları kontrol edin.</string>
+    <string name="portability_restore_preferences_pending">Kayıtlar geri yüklendi. Tercihleri yeniden uygulamak için Pekmen ONE’ı tekrar açın.</string>
     <string name="portability_restore_counts_primary">Profil: %1$s · Oturum: %2$s · Segment: %3$s</string>
     <string name="portability_restore_counts_secondary">Ders: %1$s · Kitap: %2$s · Konu: %3$s · Görev: %4$s</string>
     <string name="portability_error_title">İşlem başarısız</string>

@@ -10,6 +10,7 @@ import net.pekmen.one.core.database.dao.FocusProfileDao
 import net.pekmen.one.core.database.dao.FocusSessionDao
 import net.pekmen.one.core.database.dao.LearningDao
 import net.pekmen.one.core.database.dao.LearningTopicDao
+import net.pekmen.one.core.database.dao.PendingBackupPreferencesDao
 import net.pekmen.one.core.database.dao.PlannerTaskDao
 import net.pekmen.one.core.database.dao.PortabilityDao
 import net.pekmen.one.core.database.dao.SocialCircleDao
@@ -20,6 +21,7 @@ import net.pekmen.one.core.database.entity.FocusSessionSegmentEntity
 import net.pekmen.one.core.database.entity.LearningBookEntity
 import net.pekmen.one.core.database.entity.LearningSubjectEntity
 import net.pekmen.one.core.database.entity.LearningTopicEntity
+import net.pekmen.one.core.database.entity.PendingBackupPreferencesEntity
 import net.pekmen.one.core.database.entity.PlannerTaskEntity
 import net.pekmen.one.core.database.entity.SocialCircleEntity
 import net.pekmen.one.core.database.entity.SocialCircleMembershipEntity
@@ -41,9 +43,10 @@ import net.pekmen.one.core.model.AccountId
         SyncCursorEntity::class,
         SocialCircleEntity::class,
         SocialCircleMembershipEntity::class,
-        SocialMemberSummaryEntity::class
+        SocialMemberSummaryEntity::class,
+        PendingBackupPreferencesEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class PekmenDatabase : RoomDatabase() {
@@ -55,11 +58,18 @@ abstract class PekmenDatabase : RoomDatabase() {
     abstract fun syncOutboxDao(): SyncOutboxDao
     abstract fun socialCircleDao(): SocialCircleDao
     abstract fun portabilityDao(): PortabilityDao
+    abstract fun pendingBackupPreferencesDao(): PendingBackupPreferencesDao
     abstract fun accountClaimDao(): AccountClaimDao
     abstract fun accountSessionDao(): AccountSessionDao
 
     companion object {
         const val DATABASE_NAME = "pekmen_one.db"
+        private fun RoomDatabase.Builder<PekmenDatabase>.withMigrations() = addMigrations(
+            PekmenMigrations.MIGRATION_1_2,
+            PekmenMigrations.MIGRATION_2_3,
+            PekmenMigrations.MIGRATION_3_4,
+            PekmenMigrations.MIGRATION_4_5
+        )
 
         fun create(context: Context): PekmenDatabase = open(context, DATABASE_NAME)
 
@@ -73,9 +83,7 @@ abstract class PekmenDatabase : RoomDatabase() {
                 name
             )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(
-                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
-                )
+                .withMigrations()
                 .build()
         }
 
@@ -85,9 +93,7 @@ abstract class PekmenDatabase : RoomDatabase() {
                 PekmenDatabase::class.java
             )
                 .allowMainThreadQueries()
-                .addMigrations(
-                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
-                )
+                .withMigrations()
                 .build()
         }
 
@@ -99,9 +105,7 @@ abstract class PekmenDatabase : RoomDatabase() {
             )
                 .setJournalMode(JournalMode.TRUNCATE)
                 .allowMainThreadQueries()
-                .addMigrations(
-                    PekmenMigrations.MIGRATION_1_2, PekmenMigrations.MIGRATION_2_3, PekmenMigrations.MIGRATION_3_4
-                )
+                .withMigrations()
                 .build()
         }
     }

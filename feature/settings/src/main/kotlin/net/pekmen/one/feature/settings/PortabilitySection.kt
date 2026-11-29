@@ -281,6 +281,13 @@ private fun RestoreSuccessCard(report: BackupImportReport) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
+            if (report.preferencesRestorePending) {
+                Text(
+                    text = stringResource(R.string.portability_restore_preferences_pending),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

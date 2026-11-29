@@ -13,6 +13,7 @@ import net.pekmen.one.core.database.entity.FocusSessionSegmentEntity
 import net.pekmen.one.core.database.entity.LearningBookEntity
 import net.pekmen.one.core.database.entity.LearningSubjectEntity
 import net.pekmen.one.core.database.entity.LearningTopicEntity
+import net.pekmen.one.core.database.entity.PendingBackupPreferencesEntity
 import net.pekmen.one.core.database.entity.PlannerTaskEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
@@ -23,6 +24,7 @@ import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.TimeProvider
 import net.pekmen.one.core.model.UserPreferences
 import java.io.IOException
+import java.util.UUID
 
 class BackupPortabilityServiceImpl(
     private val database: PekmenDatabase,
@@ -32,6 +34,7 @@ class BackupPortabilityServiceImpl(
 ) : BackupPortabilityService {
 
     private val portabilityDao = database.portabilityDao()
+    private val pendingPreferencesDao = database.pendingBackupPreferencesDao()
 
     override suspend fun exportJsonArchive(): Result<String> = runSuspendCatching {
         val prefs = preferencesDataStore.preferences.first()
@@ -83,7 +86,16 @@ class BackupPortabilityServiceImpl(
                     activeOwner = activeOwner,
                     nowMs = timeProvider.wallTimeMs()
                 )
-                normalized.preferences?.let { applyBackupPreferences(it) }
+                normalized.preferences?.let { prefs ->
+                    val restoreId = UUID.randomUUID().toString()
+                    preferencesDataStore.prepareBackupPreferencesRestore(restoreId)
+                    pendingPreferencesDao.save(
+                        PendingBackupPreferencesEntity(
+                            restoreId = restoreId,
+                            preferencesJson = BackupValidator.json.encodeToString(BackupPreferences.serializer(), prefs)
+                        )
+                    )
+                }
             }
             null
         } catch (ce: CancellationException) {
@@ -116,9 +128,22 @@ class BackupPortabilityServiceImpl(
         }
         if (restoreFailure != null) return restoreFailure
 
-        val report = normalized.toImportReport().copy(reminderRefreshFailed = !refreshRestoredReminders())
+        val preferencesRestored = resumePendingPreferencesRestore()
+        val report = normalized.toImportReport().copy(
+            reminderRefreshFailed = !refreshRestoredReminders(),
+            preferencesRestorePending = !preferencesRestored
+        )
         return BackupImportResult.Success(report)
     }
+
+    override suspend fun resumePendingPreferencesRestore(): Boolean = runSuspendCatching {
+        database.withTransaction {
+            val pending = pendingPreferencesDao.get() ?: return@withTransaction
+            val prefs = BackupValidator.json.decodeFromString(BackupPreferences.serializer(), pending.preferencesJson)
+            applyBackupPreferences(prefs, pending.restoreId)
+            pendingPreferencesDao.clear(pending.restoreId)
+        }
+    }.isSuccess
 
     private suspend fun refreshRestoredReminders(): Boolean = try {
         runSuspendCatching { onRestoreCompleted?.invoke() }.isSuccess
@@ -191,7 +216,7 @@ class BackupPortabilityServiceImpl(
         }
     }
 
-    private suspend fun applyBackupPreferences(prefs: BackupPreferences) {
+    private suspend fun applyBackupPreferences(prefs: BackupPreferences, restoreId: String) {
         preferencesDataStore.restoreBackupPreferences(
             UserPreferences(
                 themePreference = ThemePreference.valueOf(prefs.themePreference),
@@ -204,7 +229,8 @@ class BackupPortabilityServiceImpl(
                 routineKeywordEnabled = prefs.routineKeywordEnabled
             ),
             weekdayGoals = prefs.weekdayGoals,
-            skillTopicIds = prefs.skillTopicIds
+            skillTopicIds = prefs.skillTopicIds,
+            restoreId = restoreId
         )
     }
 

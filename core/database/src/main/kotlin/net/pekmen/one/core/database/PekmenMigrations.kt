@@ -4,6 +4,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 object PekmenMigrations {
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS pending_backup_preferences (" +
+                    "restore_id TEXT NOT NULL, preferences_json TEXT NOT NULL, slot INTEGER NOT NULL PRIMARY KEY)"
+            )
+        }
+    }
+
     val MIGRATION_3_4 = object : Migration(3, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE focus_sessions ADD COLUMN calendar_event_id INTEGER")

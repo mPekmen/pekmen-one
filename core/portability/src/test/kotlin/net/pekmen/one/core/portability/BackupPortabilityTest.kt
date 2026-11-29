@@ -1,6 +1,8 @@
 package net.pekmen.one.core.portability
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
@@ -15,6 +17,7 @@ import net.pekmen.one.core.model.UuidV7
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -101,6 +104,44 @@ class BackupPortabilityTest {
     }
 
     @Test
+    fun `preferences retry resumes from committed Room data after reopening the database`() = runTest {
+        val file = File(tempFolder.newFolder(), "pending-restore.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val unavailable = object : DataStore<Preferences> by dataStore {
+            private var writes = 0
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                if (writes++ > 0) throw IOException("Synthetic preference write failure after prepare")
+                return dataStore.updateData(transform)
+            }
+        }
+        val name = "pending_backup_restore.db"
+        val original = PekmenDatabase.createFileBackedForTest(context, name)
+        val sessionId = UuidV7.generate(BackupTestFixtures.BASE_WALL_MS + 10L)
+        val segmentId = UuidV7.generate(BackupTestFixtures.BASE_WALL_MS + 20L)
+        val archive = BackupTestFixtures.buildLegacyV1Json(BuiltInProfiles.STUDY_ID, sessionId, segmentId)
+        try {
+            val service = BackupPortabilityServiceImpl(
+                original, UserPreferencesDataStore(unavailable), BackupTestFixtures.FixedTimeProvider()
+            )
+            val result = service.importJsonArchive(archive) as BackupImportResult.Success
+            assertTrue(result.report.preferencesRestorePending)
+            assertNotNull(original.pendingBackupPreferencesDao().get())
+        } finally {
+            original.close()
+        }
+        val reopened = PekmenDatabase.createFileBackedForTest(context, name)
+        databases += reopened
+        val prefs = UserPreferencesDataStore(dataStore)
+        val service = BackupPortabilityServiceImpl(reopened, prefs, BackupTestFixtures.FixedTimeProvider())
+        assertEquals(sessionId, reopened.portabilityDao().getSessionsForOwnerOnce(null).single().id)
+        assertEquals(ThemePreference.SYSTEM, prefs.preferences.first().themePreference)
+        assertTrue(service.resumePendingPreferencesRestore())
+        assertEquals(ThemePreference.DARK, prefs.preferences.first().themePreference)
+        assertNull(reopened.pendingBackupPreferencesDao().get())
+    }
+
+    @Test
     fun `full current round-trip preserves M1 M2 M3 entities SyncMetadata UUIDv7 and preferences`() = runTest {
         val sourceDb = newDb()
         val sourceStore = BackupTestFixtures.newDataStore(tempFolder, this, "src_prefs")
@@ -110,7 +151,11 @@ class BackupPortabilityTest {
             BackupTestFixtures.FixedTimeProvider()
         )
         val fixture = BackupTestFixtures.seedFullV2Fixture(sourceDb, sourceStore, ownerUserId = "owner-uuid-1")
-        sourceStore.restoreStudyPreferences(mapOf(1 to 420, 7 to 0), setOf(fixture.topicId))
+        sourceStore.restoreBackupPreferences(
+            sourceStore.preferences.first(),
+            weekdayGoals = mapOf(1 to 420, 7 to 0),
+            skillTopicIds = setOf(fixture.topicId)
+        )
         val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
         val calendarBegin = BackupTestFixtures.BASE_WALL_MS
         sourceDb.portabilityDao().upsertSessions(listOf(stored.copy(

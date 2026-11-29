@@ -49,7 +49,7 @@ class PekmenDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrates v1 sqlite through v4 with zero data loss`() = runTest {
+    fun `migrates v1 sqlite through v5 with zero data loss`() = runTest {
         val customProfileId = UuidV7.generate(1_760_000_000_000L)
         val completedSessionId = UuidV7.generate(1_760_000_100_000L)
         val completedFocusSegId = UuidV7.generate(1_760_000_100_010L)
@@ -76,7 +76,8 @@ class PekmenDatabaseMigrationTest {
         migratedDb = db
 
         val sqlite = db.openHelper.writableDatabase
-        assertEquals(4, sqlite.version)
+        assertEquals(5, sqlite.version)
+        assertNull(db.pendingBackupPreferencesDao().get())
         sqlite.query("PRAGMA foreign_key_check").use { cursor ->
             assertEquals(0, cursor.count)
         }

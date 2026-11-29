@@ -13,6 +13,7 @@
     <string name="portability_export_csv_success">CSV file exported successfully.</string>
     <string name="portability_restore_success_title">Restore complete (schema v%1$s)</string>
     <string name="portability_restore_reminders_warning">Task reminders could not be rescheduled. Review them in Planner.</string>
+    <string name="portability_restore_preferences_pending">Your records were restored. Reopen Pekmen ONE to retry restoring preferences.</string>
     <string name="portability_restore_counts_primary">Profiles: %1$s · Sessions: %2$s · Segments: %3$s</string>
     <string name="portability_restore_counts_secondary">Subjects: %1$s · Books: %2$s · Topics: %3$s · Tasks: %4$s</string>
     <string name="portability_error_title">Operation failed</string>

@@ -87,22 +87,17 @@ class UserPreferencesDataStore(
         }
     }
 
-    suspend fun restoreStudyPreferences(goals: Map<Int, Int>?, skills: Set<String>?) {
-        require(goals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
-        require(skills.orEmpty().size <= 100)
-        if (goals == null && skills == null) return
-        dataStore.edit { prefs ->
-            goals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
-            skills?.let { prefs[SKILL_TOPIC_IDS] = it }
-            markRecoveryChanged(prefs)
-        }
+    /** Confirm that the preference store is writable without exposing changes before Room commits. */
+    suspend fun prepareBackupPreferencesRestore(restoreId: String) {
+        dataStore.edit { it[PREPARED_BACKUP_RESTORE_ID] = restoreId }
     }
 
     /** Apply the backed-up fields in one snapshot. Null study fields are absent in older archives. */
     suspend fun restoreBackupPreferences(
         backup: UserPreferences,
         weekdayGoals: Map<Int, Int>?,
-        skillTopicIds: Set<String>?
+        skillTopicIds: Set<String>?,
+        restoreId: String? = null
     ) {
         require(weekdayGoals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
         require(skillTopicIds.orEmpty().size <= 100)
@@ -111,6 +106,7 @@ class UserPreferencesDataStore(
         )
         val customMinutes = backup.defaultCustomMinutes.coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES)
         dataStore.edit { prefs ->
+            if (restoreId != null && prefs[LAST_BACKUP_RESTORE_ID] == restoreId) return@edit
             val previousPortable = readPortablePreferences(prefs)
             prefs[KEY_THEME] = backup.themePreference.name
             prefs[KEY_DAY_ROLLOVER_HOUR] = rolloverHour
@@ -128,6 +124,10 @@ class UserPreferencesDataStore(
             weekdayGoals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
             skillTopicIds?.let { prefs[SKILL_TOPIC_IDS] = it }
             if (readPortablePreferences(prefs) != previousPortable) markRecoveryChanged(prefs)
+            restoreId?.let {
+                prefs[LAST_BACKUP_RESTORE_ID] = it
+                if (prefs[PREPARED_BACKUP_RESTORE_ID] == it) prefs.remove(PREPARED_BACKUP_RESTORE_ID)
+            }
         }
     }
 
@@ -340,6 +340,8 @@ class UserPreferencesDataStore(
         private const val MAX_CUSTOM_MINUTES = 480
 
         private val KEY_THEME = stringPreferencesKey("theme_preference")
+        private val LAST_BACKUP_RESTORE_ID = stringPreferencesKey("last_backup_restore_id")
+        private val PREPARED_BACKUP_RESTORE_ID = stringPreferencesKey("prepared_backup_restore_id")
         private val KEY_DAY_ROLLOVER_HOUR = intPreferencesKey("day_rollover_hour")
         private val KEY_SELECTED_PROFILE_ID = stringPreferencesKey("selected_profile_id")
         private val KEY_AUTO_START_BREAKS = booleanPreferencesKey("auto_start_breaks")
