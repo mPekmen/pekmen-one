@@ -50,6 +50,7 @@ import net.pekmen.one.core.designsystem.icon.PekmenIcons
 import net.pekmen.one.core.model.LearningBook
 import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.LearningTopic
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.SubjectWeeklyProgress
 import net.pekmen.one.core.model.TopicStatus
 import java.text.NumberFormat
@@ -87,6 +88,7 @@ fun LearningRoute(
         onDeleteTopic = viewModel::deleteTopic,
         onViewTopicHistory = viewModel::openTopicHistory,
         onMarkSkill = viewModel::markSkillTopic,
+        onSaveSkillTargets = viewModel::saveSkillTargets,
         onSetSubjectArchived = viewModel::setSubjectArchived,
         onSaveGermanTemplate = { title, color, weekly, daily ->
             viewModel.saveSubject(null, title, color, weekly, daily, SubjectTemplate.GERMAN)
@@ -121,7 +123,8 @@ fun LearningScreen(
     onSaveGermanTemplate: ((String, Long, Int, Int) -> Unit)? = null,
     onPlanSubject: ((String) -> Unit)? = null,
     topicHistory: List<CompletedSessionItem> = emptyList(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSaveSkillTargets: ((String, SkillTargets) -> Unit)? = null
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -232,7 +235,9 @@ fun LearningScreen(
             onDelete = onDeleteTopic,
             onViewHistory = onViewTopicHistory,
             isSkill = modal.existing?.id in state.skillTopicIds,
-            onMarkSkill = onMarkSkill
+            onMarkSkill = onMarkSkill,
+            skillTargets = state.skillTargets[modal.existing?.id] ?: SkillTargets(),
+            onSaveSkillTargets = onSaveSkillTargets
         )
         is LearningEditorModal.TopicHistory -> TopicHistorySheet(
             topic = modal.topic,

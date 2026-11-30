@@ -25,7 +25,9 @@ class SupabaseV22TransportTest {
             assertEquals("POST", method)
             assertEquals("/rest/v1/rpc/pekmen_sync_capabilities_v1", url.path)
             assertEquals(emptySet<String>(), body?.keys)
-            AuthHttpResponse(200, """{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":2}""")
+            AuthHttpResponse(
+                200, """{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":2,"skillTargetsVersion":1}"""
+            )
         }
         assertTrue(ready.checkCompatibility("fixture-access").isSuccess)
         val older = SupabaseSyncRemoteGateway(config, transportWith(AuthHttpResponse(
@@ -86,7 +88,7 @@ class SupabaseV22TransportTest {
             assertEquals(
                 setOf(
                     "theme", "rolloverHour", "autoStartBreaks", "autoStartNextFocus",
-                    "customMinutes", "customBreakEnabled", "weekdayGoals", "skillTopicIds"
+                    "customMinutes", "customBreakEnabled", "weekdayGoals", "skillTopicIds", "skillTargets"
                 ),
                 prefs.keys
             )

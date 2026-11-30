@@ -1,0 +1,8 @@
+<resources>
+    <string name="learning_skill_targets_title">Skill goals and proficiency</string>
+    <string name="learning_skill_targets_local">These settings are kept on this device. Leave fields blank to clear them.</string>
+    <string name="learning_skill_daily_target">Daily minutes (1–1,440)</string>
+    <string name="learning_skill_weekly_target">Weekly minutes (1–10,080)</string>
+    <string name="learning_skill_self_rating">Self-rated proficiency (1–5)</string>
+    <string name="learning_skill_targets_save_error">Could not save the skill goals. Check that the topic is still tracked.</string>
+</resources>

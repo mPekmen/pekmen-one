@@ -17,6 +17,7 @@ import net.pekmen.one.core.database.entity.PendingBackupPreferencesEntity
 import net.pekmen.one.core.database.entity.PlannerTaskEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.BackupImportReport
 import net.pekmen.one.core.model.BackupImportResult
 import net.pekmen.one.core.model.BackupValidationError
@@ -230,6 +231,7 @@ class BackupPortabilityServiceImpl(
             ),
             weekdayGoals = prefs.weekdayGoals,
             skillTopicIds = prefs.skillTopicIds,
+            skillTargets = prefs.skillTargets?.mapValues { SkillTargets.fromValues(it.value) },
             restoreId = restoreId
         )
     }
@@ -276,7 +278,9 @@ private fun UserPreferences.toBackupPreferences(
         zenIntegrationEnabled = zenIntegrationEnabled,
         routineKeywordEnabled = routineKeywordEnabled,
         weekdayGoals = weekdayGoals,
-        skillTopicIds = skillTopicIds.intersect(exportedTopicIds)
+        skillTopicIds = skillTopicIds.intersect(exportedTopicIds),
+        skillTargets = skillTargets.filterKeys { it in exportedTopicIds && it in skillTopicIds }
+            .mapValues { it.value.toValues() }
     )
 }
 

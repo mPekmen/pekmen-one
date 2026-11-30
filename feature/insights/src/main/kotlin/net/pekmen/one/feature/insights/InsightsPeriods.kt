@@ -20,6 +20,7 @@ import net.pekmen.one.core.data.CompletedSessionItem
 import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.model.BuiltInProfileSlug
+import net.pekmen.one.core.model.SkillTargets
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -49,8 +50,15 @@ data class SkillPractice(
     val title: String,
     val focusSeconds: Long,
     val history: TopicPracticeHistory? = null,
-    val periodShare: Double? = null
-)
+    val periodShare: Double? = null,
+    val targets: SkillTargets? = null
+) {
+    fun goalMinutes(period: InsightsPeriod): Int? = when (period) {
+        InsightsPeriod.DAY -> targets?.dailyMinutes
+        InsightsPeriod.WEEK -> targets?.weeklyMinutes
+        InsightsPeriod.MONTH -> null
+    }
+}
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
     InsightsPeriod.DAY -> today
@@ -65,7 +73,8 @@ internal fun periodSummary(
     rows: List<CompletedSessionItem>,
     goalMinutes: Int,
     skills: Map<String, String> = emptyMap(),
-    skillHistory: Map<String, TopicPracticeHistory> = emptyMap()
+    skillHistory: Map<String, TopicPracticeHistory> = emptyMap(),
+    skillTargets: Map<String, SkillTargets> = emptyMap()
 ): InsightsPeriodSummary {
     val sessions = rows.filter { it.session.effectiveDayDate in start..end }
     return InsightsPeriodSummary(
@@ -81,14 +90,15 @@ internal fun periodSummary(
             .groupBy({ it.first }, { it.second }).mapValues { (_, durations) -> durations.sum() },
         goalMinutes = goalMinutes,
         calendarFocus = calendarComparison(sessions),
-        skills = skillPractice(sessions, skills, skillHistory)
+        skills = skillPractice(sessions, skills, skillHistory, skillTargets)
     )
 }
 
 internal fun skillPractice(
     rows: List<CompletedSessionItem>,
     skills: Map<String, String>,
-    history: Map<String, TopicPracticeHistory> = emptyMap()
+    history: Map<String, TopicPracticeHistory> = emptyMap(),
+    targets: Map<String, SkillTargets> = emptyMap()
 ): List<SkillPractice> {
     val totals = rows.mapNotNull { row ->
         row.session.topicId?.takeIf(skills::containsKey)?.let { it to row.session.actualFocusSec }
@@ -98,7 +108,7 @@ internal fun skillPractice(
     return skills.map { (id, title) ->
         val focusSeconds = totals[id] ?: 0L
         val share = totalTrackedSeconds?.let { focusSeconds.toDouble() / it }
-        SkillPractice(id, title, focusSeconds, history[id], share)
+        SkillPractice(id, title, focusSeconds, history[id], share, targets[id])
     }
         .sortedWith(compareBy(SkillPractice::focusSeconds, SkillPractice::title, SkillPractice::id))
 }
@@ -161,7 +171,7 @@ internal fun InsightsPeriodCard(
                     PekmenFormatters.formatHumanDuration(context, calendar.actualSeconds)
                 ))
             }
-            SkillPracticeRows(summary.skills, format)
+            SkillPracticeRows(summary.skills, summary.period, format)
             summary.categorySeconds.entries.sortedByDescending { it.value }.forEach { (category, seconds) ->
                 val name = when (category) {
                     BuiltInProfileSlug.STUDY -> R.string.insights_category_study
@@ -180,7 +190,7 @@ internal fun InsightsPeriodCard(
 }
 
 @Composable
-private fun SkillPracticeRows(skills: List<SkillPractice>, dateFormat: DateTimeFormatter) {
+private fun SkillPracticeRows(skills: List<SkillPractice>, period: InsightsPeriod, dateFormat: DateTimeFormatter) {
     if (skills.isEmpty()) return
     val context = LocalContext.current
     val percentFormat = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0])
@@ -208,7 +218,19 @@ private fun SkillPracticeRows(skills: List<SkillPractice>, dateFormat: DateTimeF
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            SkillTargetFacts(skill, period, percentFormat)
         }
+    }
+}
+
+@Composable
+private fun SkillTargetFacts(skill: SkillPractice, period: InsightsPeriod, percentFormat: NumberFormat) {
+    skill.goalMinutes(period)?.let { minutes ->
+        val achieved = percentFormat.format(skill.focusSeconds / (minutes * 60.0))
+        Text(stringResource(R.string.insights_skill_goal_progress, minutes, achieved))
+    }
+    skill.targets?.selfRating?.let { rating ->
+        Text(stringResource(R.string.insights_skill_self_rating, rating, SkillTargets.MAX_RATING))
     }
 }
 

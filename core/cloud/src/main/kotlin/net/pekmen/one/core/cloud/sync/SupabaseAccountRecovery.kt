@@ -15,6 +15,7 @@ import net.pekmen.one.core.cloud.auth.SupabaseAuthConfig
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.PortableFocusPreferences
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.ThemePreference
 import java.io.IOException
 
@@ -141,19 +142,23 @@ class SupabaseAccountRecovery internal constructor(
         val customMinutes: Int,
         val customBreakEnabled: Boolean,
         val weekdayGoals: Map<Int, Int> = emptyMap(),
-        val skillTopicIds: Set<String> = emptySet()
+        val skillTopicIds: Set<String> = emptySet(),
+        val skillTargets: Map<String, List<Int?>>? = null
     ) {
         constructor(prefs: PortableFocusPreferences) : this(
             prefs.theme.name, prefs.rolloverHour, prefs.autoStartBreaks, prefs.autoStartNextFocus,
-            prefs.customMinutes, prefs.customBreakEnabled, prefs.weekdayGoals, prefs.skillTopicIds
+            prefs.customMinutes, prefs.customBreakEnabled, prefs.weekdayGoals, prefs.skillTopicIds,
+            prefs.skillTargets.orEmpty().mapValues { it.value.toValues() }
         )
 
         fun toDomain(): PortableFocusPreferences {
             require(rolloverHour in 0..12 && customMinutes in 1..480)
             require(weekdayGoals.all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
+            require(skillTopicIds.size <= 100 && skillTargets.orEmpty().keys.all { it in skillTopicIds })
             return PortableFocusPreferences(
                 ThemePreference.valueOf(theme), rolloverHour, autoStartBreaks, autoStartNextFocus,
-                customMinutes, customBreakEnabled, weekdayGoals, skillTopicIds
+                customMinutes, customBreakEnabled, weekdayGoals, skillTopicIds,
+                skillTargets?.mapValues { SkillTargets.fromValues(it.value) }
             )
         }
     }

@@ -50,9 +50,11 @@ internal class PersonalCloudSync(
 
     suspend fun syncRows(session: AuthSessionRecord): Result<Int> = engine.sync(session)
 
-    suspend fun syncSetup(accessToken: String, local: PersonalSetup): PersonalSetup {
+    suspend fun syncSetup(accessToken: String): PersonalSetup {
         val preferences = storage.preferences
+        preferences.learningSkills.migrateLegacyTargets()
         val generation = preferences.recoveryGeneration.first()
+        val local = preferences.personalSetup.first()
         val portable = preferences.portablePreferences.first()
         val snapshot = recovery.read(accessToken, storage.accountId).getOrThrow()
         val revision = preferences.recoveryRevision.first()

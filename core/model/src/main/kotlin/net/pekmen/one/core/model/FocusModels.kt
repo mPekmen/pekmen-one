@@ -53,7 +53,8 @@ data class PortableFocusPreferences(
     val customMinutes: Int = 45,
     val customBreakEnabled: Boolean = false,
     val weekdayGoals: Map<Int, Int> = emptyMap(),
-    val skillTopicIds: Set<String> = emptySet()
+    val skillTopicIds: Set<String> = emptySet(),
+    val skillTargets: Map<String, SkillTargets>? = null
 )
 
 data class UserPreferences(
@@ -71,7 +72,8 @@ data class UserPreferences(
     val weeklyGoalMinutes: Int = 0,
     val preferredProfileIds: Set<String> = emptySet(),
     val weekdayGoals: Map<Int, Int> = emptyMap(),
-    val skillTopicIds: Set<String> = emptySet()
+    val skillTopicIds: Set<String> = emptySet(),
+    val skillTargets: Map<String, SkillTargets> = emptyMap()
 ) {
     fun dailyGoalFor(day: java.time.DayOfWeek): Int = weekdayGoals[day.value] ?: dailyGoalMinutes
 }

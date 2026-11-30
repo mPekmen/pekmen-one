@@ -23,8 +23,10 @@ import net.pekmen.one.core.model.EffectiveDayCalculator
 import net.pekmen.one.core.model.LearningBook
 import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.LearningTopic
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.SubjectWeeklyProgress
 import net.pekmen.one.core.model.TopicStatus
+import java.io.IOException
 
 sealed interface LearningEditorModal {
     data class SubjectEditor(val existing: LearningSubject? = null) : LearningEditorModal
@@ -43,6 +45,7 @@ data class LearningUiState(
     val editorModal: LearningEditorModal? = null,
     val errorMessageRes: Int? = null,
     val skillTopicIds: Set<String> = emptySet(),
+    val skillTargets: Map<String, SkillTargets> = emptyMap(),
     val archivedSubjects: List<LearningSubject> = emptyList()
 )
 
@@ -87,7 +90,8 @@ class LearningViewModel(
             selectedSubjectId = resolvedSelected,
             editorModal = modal,
             errorMessageRes = err,
-            skillTopicIds = prefs.skillTopicIds
+            skillTopicIds = prefs.skillTopicIds,
+            skillTargets = prefs.skillTargets
         )
     }.combine(learningRepository.observeSubjects(archived = true)) { state, archived ->
         state.copy(archivedSubjects = archived)
@@ -104,6 +108,19 @@ class LearningViewModel(
                 errorRes.value = null
             } catch (_: IllegalArgumentException) {
                 errorRes.value = R.string.learning_skill_limit
+            }
+        }
+    }
+
+    fun saveSkillTargets(topicId: String, targets: SkillTargets) {
+        viewModelScope.launch {
+            try {
+                preferencesRepository.setSkillTargets(topicId, targets)
+                errorRes.value = null
+            } catch (_: IOException) {
+                errorRes.value = R.string.learning_skill_targets_save_error
+            } catch (_: IllegalArgumentException) {
+                errorRes.value = R.string.learning_skill_targets_save_error
             }
         }
     }

@@ -31,6 +31,7 @@ import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.LearningTopic
 import net.pekmen.one.core.model.SessionLearningLink
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -103,7 +104,7 @@ class FocusLearningLinkTest {
 
     @Test
     @Config(qualifiers = "en-w411dp-h891dp")
-    fun `wrap up sheet updates book end page and marks topic mastered`() {
+    fun `wrap up can save learning progress or skip review without inventing a rating`() {
         val study = BuiltInProfiles.defaults().first()
         val subject = LearningSubject("sub-1", title = "Almanca B2", colorHex = 0xFF8B7CF6, weeklyGoalMinutes = 150)
         val book = LearningBook(
@@ -116,6 +117,7 @@ class FocusLearningLinkTest {
         val topic = LearningTopic("topic-1", subjectId = "sub-1", bookId = "book-1", title = "Schreiben")
         var savedPage: Int? = null
         var savedMastered: Boolean? = null
+        var savedRating: Int? = null
         val session = FocusSession(
             id = "sess-1",
             profileId = study.id,
@@ -144,9 +146,10 @@ class FocusLearningLinkTest {
                     linkedSubject = subject,
                     linkedBook = book,
                     linkedTopic = topic,
-                    onSaveWithLearning = { _, _, _, endPage, mastered ->
+                    onSaveWithLearning = { _, rating, _, endPage, mastered ->
                         savedPage = endPage
                         savedMastered = mastered
+                        savedRating = rating
                     }
                 )
             }
@@ -164,6 +167,16 @@ class FocusLearningLinkTest {
 
         assertEquals(52, savedPage)
         assertEquals(true, savedMastered)
+        assertNull(savedRating)
+
+        composeRule.onNodeWithText("Save without review")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertNull(savedPage)
+            assertEquals(false, savedMastered)
+            assertNull(savedRating)
+        }
     }
 
     @Test

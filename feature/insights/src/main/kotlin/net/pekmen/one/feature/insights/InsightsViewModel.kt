@@ -91,7 +91,7 @@ class InsightsViewModel(
             val skills = topics.filter {
                 it.id in prefs.skillTopicIds && (it.subjectId in activeSubjectIds || it.id in practicedTopicIds)
             }.associate { it.id to it.title }
-            periodSummary(period, start, today, sessions, goal, skills, practice)
+            periodSummary(period, start, today, sessions, goal, skills, practice, prefs.skillTargets)
         }
     }
 

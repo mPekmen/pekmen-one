@@ -1,6 +1,7 @@
 package net.pekmen.one.core.data
 
 import kotlinx.coroutines.flow.Flow
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 
@@ -17,5 +18,6 @@ interface UserPreferencesRepository {
     suspend fun setZenIntegrationEnabled(enabled: Boolean)
     suspend fun setRoutineKeywordEnabled(enabled: Boolean)
     suspend fun markSkillTopic(id: String, enabled: Boolean) = Unit
+    suspend fun setSkillTargets(topicId: String, targets: SkillTargets)
     suspend fun setWeekdayGoal(day: Int, minutes: Int?) = Unit
 }

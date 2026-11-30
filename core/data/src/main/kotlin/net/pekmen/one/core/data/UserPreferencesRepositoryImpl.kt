@@ -2,6 +2,7 @@ package net.pekmen.one.core.data
 
 import kotlinx.coroutines.flow.Flow
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 
@@ -52,6 +53,9 @@ class UserPreferencesRepositoryImpl(
     }
 
     override suspend fun markSkillTopic(id: String, enabled: Boolean) = dataStore.markSkillTopic(id, enabled)
+
+    override suspend fun setSkillTargets(topicId: String, targets: SkillTargets) =
+        dataStore.learningSkills.setTargets(topicId, targets)
 
     override suspend fun setWeekdayGoal(day: Int, minutes: Int?) = dataStore.setWeekdayGoal(day, minutes)
 }

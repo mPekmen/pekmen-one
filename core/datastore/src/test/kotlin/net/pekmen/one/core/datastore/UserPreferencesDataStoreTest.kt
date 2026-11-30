@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.PortableFocusPreferences
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 import org.junit.Assert.assertEquals
@@ -39,6 +40,34 @@ class UserPreferencesDataStoreTest {
         assertEquals(mapOf(1 to 0), repo.portablePreferences.first().weekdayGoals)
         repo.setWeekdayGoal(DayOfWeek.MONDAY.value, null)
         assertEquals(420, repo.preferences.first().dailyGoalFor(DayOfWeek.MONDAY))
+    }
+
+    @Test
+    fun `skill targets stay scoped to the account and enqueue recovery writes`() = runTest {
+        val accountA = AccountId.parse("10000000-0000-4000-8000-000000000001")
+        val accountB = AccountId.parse("10000000-0000-4000-8000-000000000002")
+        val fileA = File(tempFolder.newFolder(), "skill-a.preferences_pb")
+        val fileB = File(tempFolder.newFolder(), "skill-b.preferences_pb")
+        val a = UserPreferencesDataStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { fileA }, accountA)
+        val b = UserPreferencesDataStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { fileB }, accountB)
+        val topic = "synthetic-topic"
+        val targets = SkillTargets(dailyMinutes = 15, weeklyMinutes = 60, selfRating = 3)
+        a.savePersonalSetup(PersonalSetup(completed = true))
+        assertTrue(runCatching { a.learningSkills.setTargets(topic, targets) }.isFailure)
+        a.markSkillTopic(topic, true)
+        b.markSkillTopic(topic, true)
+        val generation = a.recoveryGeneration.first()
+        a.learningSkills.setTargets(topic, targets)
+        assertEquals(mapOf(topic to targets), a.preferences.first().skillTargets)
+        assertTrue(b.preferences.first().skillTargets.isEmpty())
+        assertEquals(generation + 1, a.recoveryGeneration.first())
+        assertEquals(mapOf(topic to targets), a.portablePreferences.first().skillTargets)
+        a.markSkillTopic(topic, false)
+        assertTrue(a.preferences.first().skillTargets.isEmpty())
+        a.markSkillTopic(topic, true)
+        assertEquals(targets, a.preferences.first().skillTargets[topic])
+        a.learningSkills.setTargets(topic, SkillTargets())
+        assertTrue(a.preferences.first().skillTargets.isEmpty())
     }
 
     @Test

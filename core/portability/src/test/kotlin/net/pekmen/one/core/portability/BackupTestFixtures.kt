@@ -16,6 +16,7 @@ import net.pekmen.one.core.database.entity.LearningTopicEntity
 import net.pekmen.one.core.database.entity.PlannerTaskEntity
 import net.pekmen.one.core.database.entity.SyncMetadataEntity
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
+import net.pekmen.one.core.model.AccountId
 import net.pekmen.one.core.model.BackupImportResult
 import net.pekmen.one.core.model.BackupValidationError
 import net.pekmen.one.core.model.BuiltInProfileSlug
@@ -31,7 +32,6 @@ import net.pekmen.one.core.model.TimeProvider
 import net.pekmen.one.core.model.TopicStatus
 import net.pekmen.one.core.model.UuidV7
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -69,10 +69,12 @@ internal object BackupTestFixtures {
         }
     }
 
-    fun newDataStore(tempFolder: TemporaryFolder, scope: TestScope, name: String): UserPreferencesDataStore {
+    fun newDataStore(
+        tempFolder: TemporaryFolder, scope: TestScope, name: String, account: AccountId? = null
+    ): UserPreferencesDataStore {
         val file = File(tempFolder.newFolder(), "$name.preferences_pb")
         val raw = PreferenceDataStoreFactory.create(scope = scope.backgroundScope) { file }
-        return UserPreferencesDataStore(raw)
+        return UserPreferencesDataStore(raw, account)
     }
 
     suspend fun assertFailure(
@@ -179,7 +181,7 @@ internal object BackupTestFixtures {
         assertEquals(55, prefs.defaultCustomMinutes)
         assertTrue(prefs.zenIntegrationEnabled)
         assertTrue(prefs.routineKeywordEnabled)
-        assertNull(prefs.activeOwnerUserId)
+        assertEquals(ownerUserId, prefs.activeOwnerUserId)
     }
 
     fun buildValidArchiveFixture(ownerUserId: String?): PekmenBackupArchive {
@@ -466,7 +468,7 @@ internal object BackupTestFixtures {
         ownerUserId: String?,
         selectedProfileId: String
     ) {
-        store.setActiveOwnerUserId(ownerUserId)
+        if (store.preferences.first().activeOwnerUserId != ownerUserId) store.setActiveOwnerUserId(ownerUserId)
         store.setThemePreference(ThemePreference.DARK)
         store.setDayRolloverHour(5)
         store.setSelectedProfileId(selectedProfileId)

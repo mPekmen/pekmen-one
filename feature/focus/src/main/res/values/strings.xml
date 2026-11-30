@@ -53,12 +53,13 @@
     <string name="focus_wrapup_adjust_hint">Trim forgotten idle minutes or fine-tune before saving.</string>
     <string name="focus_wrapup_book_end_page_label">Book page reached (was %1$s / %2$s)</string>
     <string name="focus_wrapup_mark_topic_mastered">Mark topic %1$s as mastered</string>
-    <string name="focus_wrapup_rating_label">Focus quality</string>
+    <string name="focus_wrapup_rating_label">Focus quality (optional)</string>
     <string name="focus_wrapup_rating_cd">Rate focus quality %1$s out of 5</string>
     <string name="focus_wrapup_note_label">Quick note (optional)</string>
     <string name="focus_wrapup_note_placeholder">What did you finish or what comes next?</string>
     <string name="focus_wrapup_discard_short">Discard short session (&lt;1 min)</string>
     <string name="focus_wrapup_save">Save session</string>
+    <string name="focus_wrapup_quick_save">Save without review</string>
 
     <string name="focus_cd_decrease_minutes">Decrease focus minutes</string>
     <string name="focus_cd_increase_minutes">Increase focus minutes</string>

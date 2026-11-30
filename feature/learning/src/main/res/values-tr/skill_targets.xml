@@ -1,0 +1,8 @@
+<resources>
+    <string name="learning_skill_targets_title">Beceri hedefleri ve yeterlilik</string>
+    <string name="learning_skill_targets_local">Bu ayarlar bu cihazda saklanır. Bir ayarı kaldırmak için alanı boş bırak.</string>
+    <string name="learning_skill_daily_target">Günlük dakika (1–1.440)</string>
+    <string name="learning_skill_weekly_target">Haftalık dakika (1–10.080)</string>
+    <string name="learning_skill_self_rating">Kendi yeterlilik değerlendirmen (1–5)</string>
+    <string name="learning_skill_targets_save_error">Beceri hedefleri kaydedilemedi. Konunun hâlâ izlendiğini kontrol et.</string>
+</resources>

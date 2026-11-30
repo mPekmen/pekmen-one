@@ -352,7 +352,7 @@ internal class PekmenAccounts(
             val count = cloud.syncRows(current).getOrThrow()
             lock.withLock {
                 val active = checkAccount(account)
-                val updated = cloud.syncSetup(current.accessToken, active.setup)
+                val updated = cloud.syncSetup(current.accessToken)
                 if (active.setup != updated) accessState.value = active.copy(setup = updated)
                 account.container.userPreferencesDataStore.recordSuccessfulCloudSync(now())
                 syncState.value = PersonalSyncStatus()

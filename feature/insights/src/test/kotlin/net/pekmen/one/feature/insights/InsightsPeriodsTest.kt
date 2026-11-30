@@ -9,7 +9,10 @@ import net.pekmen.one.core.model.FocusPhase
 import net.pekmen.one.core.model.FocusSession
 import net.pekmen.one.core.model.FocusSessionMode
 import net.pekmen.one.core.model.FocusSessionStatus
+import net.pekmen.one.core.model.SkillTargets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -40,6 +43,26 @@ class InsightsPeriodsTest {
             skills = mapOf("reading" to "Reading"), skillHistory = mapOf("reading" to history)
         )
         assertEquals(listOf(SkillPractice("reading", "Reading", 0L, history)), summary.skills)
+    }
+
+    @Test
+    fun skillGoalsUseTheSelectedPeriodWithoutInferringProficiency() {
+        val date = LocalDate.of(2026, 11, 27)
+        val first = row(date).let { it.copy(session = it.session.copy(topicId = "reading")) }
+        val earlier = row(date.minusDays(2L)).let { it.copy(session = it.session.copy(topicId = "reading")) }
+        val targets = SkillTargets(dailyMinutes = 25, weeklyMinutes = 90, selfRating = 2)
+        val summaries = InsightsPeriod.entries.associateWith { period ->
+            periodSummary(
+                period, period.startOn(date), date, listOf(first, earlier), goalMinutes = 0,
+                skills = mapOf("reading" to "Reading"), skillTargets = mapOf("reading" to targets)
+            ).skills.single()
+        }
+        assertEquals(600L, summaries.getValue(InsightsPeriod.DAY).focusSeconds)
+        assertEquals(1200L, summaries.getValue(InsightsPeriod.WEEK).focusSeconds)
+        assertEquals(25, summaries.getValue(InsightsPeriod.DAY).goalMinutes(InsightsPeriod.DAY))
+        assertEquals(90, summaries.getValue(InsightsPeriod.WEEK).goalMinutes(InsightsPeriod.WEEK))
+        assertNull(summaries.getValue(InsightsPeriod.MONTH).goalMinutes(InsightsPeriod.MONTH))
+        assertTrue(summaries.values.all { it.targets?.selfRating == 2 })
     }
 
     @Test

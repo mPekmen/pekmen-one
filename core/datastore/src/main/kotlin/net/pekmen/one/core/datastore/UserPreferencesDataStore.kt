@@ -24,6 +24,7 @@ import net.pekmen.one.core.model.EffectiveDayCalculator
 import net.pekmen.one.core.model.PersonalSetup
 import net.pekmen.one.core.model.PhaseAlertPreference
 import net.pekmen.one.core.model.PortableFocusPreferences
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.ThemePreference
 import net.pekmen.one.core.model.UserPreferences
 import java.io.IOException
@@ -60,6 +61,7 @@ class UserPreferencesDataStore(
     val lastCloudSync: Flow<Long?> = dataStore.data.map { it[LAST_CLOUD_SYNC] }
     val portablePreferences: Flow<PortableFocusPreferences> = preferencesSnapshot()
     val widgetSuggestions = WidgetSuggestionPreferences(dataStore, account)
+    val learningSkills = LearningSkillPreferences(dataStore, account, SKILL_TOPIC_IDS, ::markRecoveryChanged)
 
     suspend fun setWeekdayGoal(day: Int, minutes: Int?) {
         check(account != null)
@@ -97,7 +99,8 @@ class UserPreferencesDataStore(
         backup: UserPreferences,
         weekdayGoals: Map<Int, Int>?,
         skillTopicIds: Set<String>?,
-        restoreId: String? = null
+        restoreId: String? = null,
+        skillTargets: Map<String, SkillTargets>? = null
     ) {
         require(weekdayGoals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
         require(skillTopicIds.orEmpty().size <= 100)
@@ -123,6 +126,7 @@ class UserPreferencesDataStore(
             }
             weekdayGoals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
             skillTopicIds?.let { prefs[SKILL_TOPIC_IDS] = it }
+            skillTargets?.let { learningSkills.replace(prefs, it) }
             if (readPortablePreferences(prefs) != previousPortable) markRecoveryChanged(prefs)
             restoreId?.let {
                 prefs[LAST_BACKUP_RESTORE_ID] = it
@@ -179,6 +183,7 @@ class UserPreferencesDataStore(
                 prefs[KEY_CUSTOM_BREAK] = restored.customBreakEnabled
                 prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(restored.weekdayGoals)
                 prefs[SKILL_TOPIC_IDS] = restored.skillTopicIds
+                restored.skillTargets?.let { learningSkills.replace(prefs, it) }
             }
             if (applySelectedProfile) prefs[KEY_SELECTED_PROFILE_ID] = setup.profileId
             applied = true
@@ -212,7 +217,8 @@ class UserPreferencesDataStore(
                 .coerceIn(MIN_CUSTOM_MINUTES, MAX_CUSTOM_MINUTES),
             customBreakEnabled = prefs[KEY_CUSTOM_BREAK] ?: false,
             weekdayGoals = decodeWeekdayGoals(prefs[WEEKDAY_GOALS]),
-            skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty()
+            skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty(),
+            skillTargets = learningSkills.read(prefs)
         )
 
     private fun markRecoveryChanged(prefs: MutablePreferences) {
@@ -262,7 +268,8 @@ class UserPreferencesDataStore(
                 weeklyGoalMinutes = prefs[SETUP_WEEKLY].takeIf { prefs[SETUP_COMPLETED] == true } ?: 0,
                 preferredProfileIds = prefs[SETUP_CATEGORIES].takeIf { prefs[SETUP_COMPLETED] == true }.orEmpty(),
                 weekdayGoals = decodeWeekdayGoals(prefs[WEEKDAY_GOALS]),
-                skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty()
+                skillTopicIds = prefs[SKILL_TOPIC_IDS].orEmpty(),
+                skillTargets = learningSkills.read(prefs)
             )
         }
 

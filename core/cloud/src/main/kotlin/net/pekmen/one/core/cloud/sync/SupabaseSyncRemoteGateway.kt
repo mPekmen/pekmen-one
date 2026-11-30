@@ -27,7 +27,7 @@ class SupabaseSyncRemoteGateway internal constructor(
         output = SyncCapabilities.serializer()
     ).mapCatching { capabilities ->
         check(capabilities.protocolVersion == 1 && capabilities.recoveryWriteVersion == 2 &&
-            capabilities.preferencesVersion == 2) {
+            capabilities.preferencesVersion == 2 && capabilities.skillTargetsVersion == 1) {
             "Unsupported cloud sync schema"
         }
     }
@@ -126,7 +126,8 @@ private fun SyncPushRequest.batchesWithinServerLimit(): List<SyncPushRequest> {
 private data class SyncCapabilities(
     val protocolVersion: Int,
     val recoveryWriteVersion: Int,
-    val preferencesVersion: Int
+    val preferencesVersion: Int,
+    val skillTargetsVersion: Int = 0
 )
 
 private fun SyncEntityPayload.canTravelBetweenDevices(): Boolean =

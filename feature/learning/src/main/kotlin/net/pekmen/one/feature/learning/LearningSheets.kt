@@ -58,6 +58,7 @@ import net.pekmen.one.core.designsystem.icon.PekmenIcons
 import net.pekmen.one.core.model.LearningBook
 import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.LearningTopic
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.TopicStatus
 
 private val SUBJECT_PALETTE_COLORS = listOf(
@@ -368,7 +369,9 @@ fun TopicEditorSheet(
     onDelete: (String) -> Unit,
     onViewHistory: (LearningTopic) -> Unit,
     isSkill: Boolean = false,
-    onMarkSkill: (String, Boolean) -> Unit = { _, _ -> }
+    onMarkSkill: (String, Boolean) -> Unit = { _, _ -> },
+    skillTargets: SkillTargets = SkillTargets(),
+    onSaveSkillTargets: ((String, SkillTargets) -> Unit)? = null
 ) {
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     var selectedBookId by remember(existing?.id) { mutableStateOf(existing?.bookId) }
@@ -467,10 +470,7 @@ fun TopicEditorSheet(
             }
 
             if (existing != null) {
-                FilterChip(
-                    selected = isSkill, onClick = { onMarkSkill(existing.id, !isSkill) },
-                    label = { Text(stringResource(R.string.learning_track_as_skill)) }
-                )
+                TopicSkillActions(existing.id, isSkill, skillTargets, onMarkSkill, onSaveSkillTargets)
                 TextButton(onClick = { onViewHistory(existing) }) {
                     Text(stringResource(R.string.learning_topic_history))
                 }

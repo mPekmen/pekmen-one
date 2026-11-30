@@ -6,6 +6,31 @@ enum class TopicStatus {
     MASTERED
 }
 
+data class SkillTargets(
+    val dailyMinutes: Int? = null,
+    val weeklyMinutes: Int? = null,
+    val selfRating: Int? = null
+) {
+    init {
+        require(dailyMinutes == null || dailyMinutes in 1..MAX_DAILY_MINUTES)
+        require(weeklyMinutes == null || weeklyMinutes in 1..MAX_WEEKLY_MINUTES)
+        require(selfRating == null || selfRating in 1..MAX_RATING)
+    }
+
+    companion object {
+        const val MAX_DAILY_MINUTES = 1_440
+        const val MAX_WEEKLY_MINUTES = 10_080
+        const val MAX_RATING = 5
+
+        fun fromValues(values: List<Int?>): SkillTargets {
+            require(values.size == 3)
+            return SkillTargets(values[0], values[1], values[2]).also { require(it != SkillTargets()) }
+        }
+    }
+
+    fun toValues(): List<Int?> = listOf(dailyMinutes, weeklyMinutes, selfRating)
+}
+
 data class LearningSubject(
     val id: String,
     val ownerUserId: String? = null,

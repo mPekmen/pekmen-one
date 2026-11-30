@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.BackupValidationError
 import net.pekmen.one.core.model.BuiltInProfileSlug
 import net.pekmen.one.core.model.EffectiveDayCalculator
@@ -197,6 +198,9 @@ internal object BackupValidator {
             prefs.weekdayGoals.orEmpty().any { (day, minutes) -> day !in 1..7 || minutes !in 0..1440 } ->
                 boundsError("Invalid weekday focus goal")
             prefs.skillTopicIds.orEmpty().size > 100 -> boundsError("Too many tracked skill topics")
+            prefs.skillTargets.orEmpty().any { (id, values) ->
+                id !in prefs.skillTopicIds.orEmpty() || runCatching { SkillTargets.fromValues(values) }.isFailure
+            } -> boundsError("Invalid skill target")
             else -> null
         }
     }

@@ -1,6 +1,7 @@
 package net.pekmen.one.feature.learning
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,10 +12,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import net.pekmen.one.core.designsystem.theme.PekmenOneTheme
 import net.pekmen.one.core.model.LearningBook
 import net.pekmen.one.core.model.LearningSubject
 import net.pekmen.one.core.model.LearningTopic
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.SubjectWeeklyProgress
 import net.pekmen.one.core.model.TopicStatus
 import org.junit.Assert.assertEquals
@@ -29,6 +33,28 @@ class LearningScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "en")
+    fun trackedTopicSavesOnlyValidSkillGoalsAndSelfRating() {
+        var saved: Pair<String, SkillTargets>? = null
+        composeRule.setContent {
+            PekmenOneTheme {
+                TopicSkillActions("reading", true, SkillTargets(), { _, _ -> }) { id, targets ->
+                    saved = id to targets
+                }
+            }
+        }
+        composeRule.onNodeWithText("Skill goals and proficiency").performClick()
+        composeRule.onNodeWithText("Daily minutes (1–1,440)").performTextInput("25")
+        composeRule.onNodeWithText("Weekly minutes (1–10,080)").performTextInput("100")
+        val rating = composeRule.onNodeWithText("Self-rated proficiency (1–5)")
+        rating.performTextInput("6")
+        composeRule.onNodeWithText("Save").assertIsNotEnabled()
+        rating.performTextReplacement("4")
+        composeRule.onNodeWithText("Save").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle { assertEquals("reading" to SkillTargets(25, 100, 4), saved) }
+    }
 
     @Test
     @Config(qualifiers = "en")

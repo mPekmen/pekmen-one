@@ -29,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,7 +79,7 @@ fun SessionWrapUpSheet(
         mutableStateOf(initialMinutes.toString())
     }
     var selectedRating by remember(snapshot.session.id) {
-        mutableIntStateOf(snapshot.session.focusRating ?: 4)
+        mutableStateOf(snapshot.session.focusRating)
     }
     var noteText by remember(snapshot.session.id) {
         mutableStateOf(snapshot.session.reflectionNote.orEmpty())
@@ -127,6 +126,8 @@ fun SessionWrapUpSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            QuickSessionSave(isSaving, onSave, onSaveWithLearning)
 
             LearningWrapUpInputs(
                 linkedSubject = linkedSubject,
@@ -205,7 +206,7 @@ fun SessionWrapUpSheet(
                     val ratingCd = stringResource(R.string.focus_wrapup_rating_cd, label)
                     FilterChip(
                         selected = selectedRating == value,
-                        onClick = { selectedRating = value },
+                        onClick = { selectedRating = value.takeUnless { it == selectedRating } },
                         label = { Text(text = label) },
                         modifier = Modifier
                             .weight(1f)
@@ -285,6 +286,24 @@ fun SessionWrapUpSheet(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+    }
+}
+
+@Composable
+private fun QuickSessionSave(
+    isSaving: Boolean,
+    onSave: (Long?, Int?, String?) -> Unit,
+    onSaveWithLearning: ((Long?, Int?, String?, Int?, Boolean) -> Unit)?
+) {
+    TextButton(
+        onClick = {
+            if (onSaveWithLearning == null) onSave(null, null, null)
+            else onSaveWithLearning(null, null, null, null, false)
+        },
+        enabled = !isSaving,
+        modifier = Modifier.heightIn(min = 48.dp)
+    ) {
+        Text(stringResource(R.string.focus_wrapup_quick_save))
     }
 }
 

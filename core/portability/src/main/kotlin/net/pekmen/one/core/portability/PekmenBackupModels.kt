@@ -30,7 +30,8 @@ data class BackupPreferences(
     val zenIntegrationEnabled: Boolean = false,
     val routineKeywordEnabled: Boolean = false,
     val weekdayGoals: Map<Int, Int>? = null,
-    val skillTopicIds: Set<String>? = null
+    val skillTopicIds: Set<String>? = null,
+    val skillTargets: Map<String, List<Int?>>? = null
 )
 
 @Serializable
@@ -168,7 +169,7 @@ data class PekmenBackupArchive(
 ) {
     companion object {
         const val MIN_SUPPORTED_SCHEMA_VERSION = 1
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 5
         const val CURRENT_APP_VERSION = "2.1.0"
     }
 }

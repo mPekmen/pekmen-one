@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import net.pekmen.one.core.database.PekmenDatabase
 import net.pekmen.one.core.datastore.UserPreferencesDataStore
+import net.pekmen.one.core.model.AccountId
+import net.pekmen.one.core.model.SkillTargets
 import net.pekmen.one.core.model.BackupImportResult
 import net.pekmen.one.core.model.BackupValidationError
 import net.pekmen.one.core.model.BuiltInProfiles
@@ -143,20 +145,23 @@ class BackupPortabilityTest {
 
     @Test
     fun `full current round-trip preserves M1 M2 M3 entities SyncMetadata UUIDv7 and preferences`() = runTest {
+        val owner = AccountId.parse("10000000-0000-4000-8000-000000000001")
+        val targets = SkillTargets(15, 120, 3)
         val sourceDb = newDb()
-        val sourceStore = BackupTestFixtures.newDataStore(tempFolder, this, "src_prefs")
+        val sourceStore = BackupTestFixtures.newDataStore(tempFolder, this, "src_prefs", owner)
         val sourceService = BackupPortabilityServiceImpl(
             sourceDb,
             sourceStore,
             BackupTestFixtures.FixedTimeProvider()
         )
-        val fixture = BackupTestFixtures.seedFullV2Fixture(sourceDb, sourceStore, ownerUserId = "owner-uuid-1")
+        val fixture = BackupTestFixtures.seedFullV2Fixture(sourceDb, sourceStore, ownerUserId = owner.value)
         sourceStore.restoreBackupPreferences(
             sourceStore.preferences.first(),
             weekdayGoals = mapOf(1 to 420, 7 to 0),
-            skillTopicIds = setOf(fixture.topicId)
+            skillTopicIds = setOf(fixture.topicId),
+            skillTargets = mapOf(fixture.topicId to targets)
         )
-        val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
+        val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce(owner.value).single()
         val calendarBegin = BackupTestFixtures.BASE_WALL_MS
         sourceDb.portabilityDao().upsertSessions(listOf(stored.copy(
             calendarEventId = 38L,
@@ -166,12 +171,12 @@ class BackupPortabilityTest {
         )))
 
         val exportedJson = sourceService.exportJsonArchive().getOrThrow()
-        assertTrue(exportedJson.contains("\"schemaVersion\": 4"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 5"))
         assertFalse(exportedJson.contains("activeOwnerUserId"))
         assertTrue(sourceService.exportSessionsCsv().getOrThrow().contains("Weekly reading"))
 
         val targetDb = newDb()
-        val targetStore = BackupTestFixtures.newDataStore(tempFolder, this, "dst_prefs")
+        val targetStore = BackupTestFixtures.newDataStore(tempFolder, this, "dst_prefs", owner)
         val targetService = BackupPortabilityServiceImpl(
             targetDb,
             targetStore,
@@ -181,7 +186,7 @@ class BackupPortabilityTest {
         val result = targetService.importJsonArchive(exportedJson)
         assertTrue(result is BackupImportResult.Success)
         val report = (result as BackupImportResult.Success).report
-        assertEquals(4, report.sourceSchemaVersion)
+        assertEquals(5, report.sourceSchemaVersion)
         assertEquals(2, report.profilesRestored)
         assertEquals(1, report.subjectsRestored)
         assertEquals(1, report.booksRestored)
@@ -190,11 +195,12 @@ class BackupPortabilityTest {
         assertEquals(2, report.segmentsRestored)
         assertEquals(1, report.tasksRestored)
 
-        BackupTestFixtures.assertFullFixturePreserved(targetDb, targetStore, fixture, ownerUserId = "owner-uuid-1")
+        BackupTestFixtures.assertFullFixturePreserved(targetDb, targetStore, fixture, ownerUserId = owner.value)
         val restoredPrefs = targetStore.preferences.first()
         assertEquals(mapOf(1 to 420, 7 to 0), restoredPrefs.weekdayGoals)
         assertEquals(setOf(fixture.topicId), restoredPrefs.skillTopicIds)
-        val restored = targetDb.portabilityDao().getSessionsForOwnerOnce("owner-uuid-1").single()
+        assertEquals(mapOf(fixture.topicId to targets), restoredPrefs.skillTargets)
+        val restored = targetDb.portabilityDao().getSessionsForOwnerOnce(owner.value).single()
         assertEquals(38L, restored.calendarEventId)
         assertEquals(calendarBegin, restored.calendarBeginWallMs)
         assertEquals("Weekly reading", restored.calendarTitle)

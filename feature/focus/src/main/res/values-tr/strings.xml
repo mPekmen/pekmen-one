@@ -53,12 +53,13 @@
     <string name="focus_wrapup_adjust_hint">Unutulan boş süreyi kırpın veya kaydetmeden önce düzeltin.</string>
     <string name="focus_wrapup_book_end_page_label">Ulaşılan kitap sayfası (önceki: %1$s / %2$s)</string>
     <string name="focus_wrapup_mark_topic_mastered">%1$s konusunu uzmanlaşıldı işaretle</string>
-    <string name="focus_wrapup_rating_label">Odak kalitesi</string>
+    <string name="focus_wrapup_rating_label">Odak kalitesi (isteğe bağlı)</string>
     <string name="focus_wrapup_rating_cd">Odak kalitesini 5 üzerinden %1$s olarak puanla</string>
     <string name="focus_wrapup_note_label">Kısa not (isteğe bağlı)</string>
     <string name="focus_wrapup_note_placeholder">Neyi tamamladınız veya sonraki adım nedir?</string>
     <string name="focus_wrapup_discard_short">Kısa oturumu yoksay (&lt;1 dk)</string>
     <string name="focus_wrapup_save">Oturumu kaydet</string>
+    <string name="focus_wrapup_quick_save">Değerlendirmeden kaydet</string>
 
     <string name="focus_cd_decrease_minutes">Odak dakikasını azalt</string>
     <string name="focus_cd_increase_minutes">Odak dakikasını artır</string>
