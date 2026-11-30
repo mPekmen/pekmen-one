@@ -4,28 +4,30 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/prepare-offline.mjs",
     "start": "next start",
+    "test:browser": "node scripts/browser-acceptance.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
-    "next": "^16.0.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
+    "@radix-ui/react-select": "^2.2.6",
     "@supabase/supabase-js": "^2.80.0",
     "geist": "^1.4.2",
     "lucide-react": "^0.468.0",
-    "recharts": "^3.0.0",
     "motion": "^12.0.0",
-    "@radix-ui/react-select": "^2.2.6"
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "recharts": "^3.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
+    "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "playwright": "1.65.1",
     "tailwindcss": "^4.1.0",
-    "@tailwindcss/postcss": "^4.1.0"
+    "typescript": "^5.9.0"
   }
 }

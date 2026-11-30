@@ -19,7 +19,6 @@ function closeSegment(r:Run,now:number):Run{
  const end=r.runningSince+ms;
  return {...r,runningSince:null,remaining:r.remaining===null?null:Math.max(0,r.remaining-ms),segments:ms>0?[...r.segments,{id:crypto.randomUUID(),phase:r.phase,start:r.runningSince,end,ms,planned:r.remaining}]:r.segments};
 }
-function dateFor(epoch:number,rollover:number){const d=new Date(epoch);if(d.getHours()<rollover)d.setDate(d.getDate()-1);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 export function Focus({client,owner,subjects,books,topics,tasks,profiles,profile,rollover,onSaved}:{client:SupabaseClient;owner:string;subjects:Subject[];books:Entity[];topics:Entity[];tasks:Entity[];profiles:Entity[];profile:string;rollover:number;onSaved:()=>void}){
  const key='pekmen.focus.v1.'+owner;
  const [run,setRun]=useState<Run|null>(null),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(false);

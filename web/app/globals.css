@@ -69,3 +69,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .focus-review{width:100%}.focus-main .auth-notice,.focus-main .error{width:100%;overflow-wrap:anywhere}
 @media(max-width:950px){.focus-layout{grid-template-columns:1fr}.focus-clock{font-size:clamp(44px,10vw,76px)}}
 @media(max-width:480px){.focus-main,.focus-settings{padding:16px}.focus-fields{gap:12px 8px}.focus-fields .one-select{padding-inline:8px}.focus-modes button{padding:8px 10px}.focus-main .focus-totals strong{font-size:17px}}
+
+@media (max-width:800px) {
+  .workspace,.workspace.collapsed {grid-template-columns:minmax(0,1fr)}
+  .sidebar,.sidebar nav,.settings-group,.skill-target-fields {min-width:0}
+}
+.skill-target-fields {max-width:100%;border:1px solid var(--line);border-radius:10px;padding:12px}
+.skill-target-fields label {border:0;padding:4px 0}
+.skill-target-fields input[type=number] {min-width:0;width:7rem;margin-left:auto}
