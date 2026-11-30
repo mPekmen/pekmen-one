@@ -61,7 +61,7 @@ $fixture = @{
 $create = @{ expected_revision = 0; payload = $fixture } | ConvertTo-Json -Depth 6 -Compress
 $ready = (Invoke-Check 'Authenticated capabilities' POST 'rpc/pekmen_sync_capabilities_v1' $tokenA '{}' @(200)) |
     ConvertFrom-Json
-if ($ready.protocolVersion -ne 1 -or $ready.recoveryWriteVersion -ne 2 -or $ready.preferencesVersion -ne 2) {
+if ($ready.protocolVersion -ne 1 -or $ready.recoveryWriteVersion -ne 2 -or $ready.preferencesVersion -ne 2 -or $ready.skillTargetsVersion -ne 1) {
     throw 'Unexpected staging protocol or recovery schema.'
 }
 $new = Invoke-Check 'First synthetic recovery write' POST 'rpc/pekmen_write_account_recovery_v2' $tokenA $create @(200)

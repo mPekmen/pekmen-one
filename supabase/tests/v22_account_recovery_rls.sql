@@ -151,6 +151,38 @@ BEGIN
 END;
 $$;
 
+-- The synthetic owner B has one topic. Exercise the current and legacy writer paths.
+SELECT set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000002"}', true);
+DO $$
+DECLARE
+    topic text := '40000000-0000-4000-8000-000000000004';
+    payload jsonb := '{"display_name":"Synthetic Beta","username":"fixture_beta","purpose":"Study",
+        "categories":["STUDY"],"daily_goal_minutes":30,"weekly_goal_minutes":150,
+        "preferred_profile_id":"01900000-0000-7000-8000-000000000001",
+        "focus_preferences":{"theme":"SYSTEM","rolloverHour":4,"autoStartBreaks":false,
+        "autoStartNextFocus":false,"customMinutes":45,"customBreakEnabled":false}}';
+    snapshot public.pekmen_account_recovery;
+BEGIN
+    payload := jsonb_set(payload, '{focus_preferences,skillTopicIds}', jsonb_build_array(topic));
+    SELECT * INTO STRICT snapshot FROM public.pekmen_write_account_recovery_v2(0,
+        jsonb_set(payload, '{focus_preferences,skillTargets}', jsonb_build_object(topic, '[15,60,null]'::jsonb)));
+    SELECT * INTO STRICT snapshot FROM public.pekmen_write_account_recovery_v2(snapshot.revision, payload);
+    IF snapshot.focus_preferences -> 'skillTargets' -> topic IS DISTINCT FROM '[15,60,null]'::jsonb THEN
+        RAISE EXCEPTION 'Legacy settings write erased the target';
+    END IF;
+    BEGIN
+        PERFORM public.pekmen_write_account_recovery_v2(snapshot.revision,
+            jsonb_set(payload, '{focus_preferences,skillTargets}', jsonb_build_object(topic, '[15,60,6]'::jsonb)));
+        RAISE EXCEPTION 'Out-of-range rating accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    SELECT * INTO STRICT snapshot FROM public.pekmen_write_account_recovery_v2(snapshot.revision,
+        jsonb_set(payload, '{focus_preferences,skillTargets}', '{}'::jsonb));
+    IF snapshot.focus_preferences -> 'skillTargets' IS DISTINCT FROM '{}'::jsonb THEN
+        RAISE EXCEPTION 'Explicit target reset failed';
+    END IF;
+END;
+$$;
 RESET ROLE;
 SET LOCAL ROLE anon;
 DO $$

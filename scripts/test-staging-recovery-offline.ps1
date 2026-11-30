@@ -28,7 +28,7 @@ function Invoke-WebRequest {
             $content = @{ id = $id } | ConvertTo-Json -Compress
         }
         'POST /rest/v1/rpc/pekmen_sync_capabilities_v1' {
-            $content = '{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":2}'
+            $content = '{"protocolVersion":1,"recoveryWriteVersion":2,"preferencesVersion":2,"skillTargetsVersion":1}'
         }
         'POST /rest/v1/rpc/pekmen_write_account_recovery_v2' {
             if ($Body -eq '{invalid') {

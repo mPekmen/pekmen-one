@@ -95,8 +95,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      TEST_POSTGRES: ${{ job.services.postgres.id }}
     steps:
       - uses: actions/checkout@v4
       - name: Prepare a disposable database and apply all migrations
@@ -116,8 +114,11 @@ jobs:
               -c 'SET ROLE pekmen_test_deployer' -f - < "$migration"
           done
         env:
+          TEST_POSTGRES: ${{ job.services.postgres.id }}
           API_GRANTS: ${{ matrix.api_grants }}
       - name: Verify database authorization and concurrent recovery writes
+        env:
+          TEST_POSTGRES: ${{ job.services.postgres.id }}
         shell: bash
         run: |
           for fixture in supabase/tests/*.sql supabase/tests/concurrency/seed_recovery.sql; do
