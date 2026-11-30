@@ -100,7 +100,8 @@ class UserPreferencesDataStore(
         weekdayGoals: Map<Int, Int>?,
         skillTopicIds: Set<String>?,
         restoreId: String? = null,
-        skillTargets: Map<String, SkillTargets>? = null
+        skillTargets: Map<String, SkillTargets>? = null,
+        customBreakEnabled: Boolean? = null
     ) {
         require(weekdayGoals.orEmpty().all { (day, minutes) -> day in 1..7 && minutes in 0..1440 })
         require(skillTopicIds.orEmpty().size <= 100)
@@ -127,6 +128,7 @@ class UserPreferencesDataStore(
             weekdayGoals?.let { prefs[WEEKDAY_GOALS] = encodeWeekdayGoals(it) }
             skillTopicIds?.let { prefs[SKILL_TOPIC_IDS] = it }
             skillTargets?.let { learningSkills.replace(prefs, it) }
+            customBreakEnabled?.let { prefs[KEY_CUSTOM_BREAK] = it }
             if (readPortablePreferences(prefs) != previousPortable) markRecoveryChanged(prefs)
             restoreId?.let {
                 prefs[LAST_BACKUP_RESTORE_ID] = it

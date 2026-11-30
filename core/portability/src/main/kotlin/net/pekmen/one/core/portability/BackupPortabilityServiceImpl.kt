@@ -231,6 +231,7 @@ class BackupPortabilityServiceImpl(
             ),
             weekdayGoals = prefs.weekdayGoals,
             skillTopicIds = prefs.skillTopicIds,
+            customBreakEnabled = prefs.customBreakEnabled,
             skillTargets = prefs.skillTargets?.mapValues { SkillTargets.fromValues(it.value) },
             restoreId = restoreId
         )
@@ -279,6 +280,7 @@ private fun UserPreferences.toBackupPreferences(
         routineKeywordEnabled = routineKeywordEnabled,
         weekdayGoals = weekdayGoals,
         skillTopicIds = skillTopicIds.intersect(exportedTopicIds),
+        customBreakEnabled = customBreakEnabled,
         skillTargets = skillTargets.filterKeys { it in exportedTopicIds && it in skillTopicIds }
             .mapValues { it.value.toValues() }
     )

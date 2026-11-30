@@ -31,7 +31,8 @@ data class BackupPreferences(
     val routineKeywordEnabled: Boolean = false,
     val weekdayGoals: Map<Int, Int>? = null,
     val skillTopicIds: Set<String>? = null,
-    val skillTargets: Map<String, List<Int?>>? = null
+    val skillTargets: Map<String, List<Int?>>? = null,
+    val customBreakEnabled: Boolean? = null
 )
 
 @Serializable

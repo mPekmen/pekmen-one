@@ -159,7 +159,8 @@ class BackupPortabilityTest {
             sourceStore.preferences.first(),
             weekdayGoals = mapOf(1 to 420, 7 to 0),
             skillTopicIds = setOf(fixture.topicId),
-            skillTargets = mapOf(fixture.topicId to targets)
+            skillTargets = mapOf(fixture.topicId to targets),
+            customBreakEnabled = true
         )
         val stored = sourceDb.portabilityDao().getSessionsForOwnerOnce(owner.value).single()
         val calendarBegin = BackupTestFixtures.BASE_WALL_MS
@@ -200,6 +201,7 @@ class BackupPortabilityTest {
         assertEquals(mapOf(1 to 420, 7 to 0), restoredPrefs.weekdayGoals)
         assertEquals(setOf(fixture.topicId), restoredPrefs.skillTopicIds)
         assertEquals(mapOf(fixture.topicId to targets), restoredPrefs.skillTargets)
+        assertTrue(restoredPrefs.customBreakEnabled)
         val restored = targetDb.portabilityDao().getSessionsForOwnerOnce(owner.value).single()
         assertEquals(38L, restored.calendarEventId)
         assertEquals(calendarBegin, restored.calendarBeginWallMs)

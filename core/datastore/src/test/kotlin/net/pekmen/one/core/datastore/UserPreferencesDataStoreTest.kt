@@ -1,6 +1,8 @@
 package net.pekmen.one.core.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +25,26 @@ class UserPreferencesDataStoreTest {
 
     @get:Rule
     val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `migration preserves undecodable legacy fields and schedules tracked targets once`() = runTest {
+        val file = File(tempFolder.newFolder(), "legacy.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = UserPreferencesDataStore(store, AccountId.parse("10000000-0000-4000-8000-000000000001"))
+        repo.savePersonalSetup(PersonalSetup(completed = true))
+        repo.markSkillTopic("topic", true)
+        val malformed = stringPreferencesKey("local_skill_targets_unknown")
+        val legacy = stringPreferencesKey("local_skill_targets_topic")
+        store.edit { it[legacy] = "15::3"; it[malformed] = "unknown-format" }
+        val generation = repo.recoveryGeneration.first()
+        assertEquals(SkillTargets(15, null, 3), repo.preferences.first().skillTargets["topic"])
+        repeat(2) { repo.learningSkills.migrateLegacyTargets() }
+        assertEquals(generation + 1, repo.recoveryGeneration.first())
+        assertEquals("unknown-format", store.data.first()[malformed])
+        assertFalse(store.data.first().contains(legacy))
+        repo.restoreBackupPreferences(repo.preferences.first(), null, null)
+        assertEquals(SkillTargets(15, null, 3), repo.preferences.first().skillTargets["topic"])
+    }
 
     @Test
     fun `weekday override preserves fallback and weekly goal`() = runTest {
