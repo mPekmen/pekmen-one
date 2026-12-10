@@ -31,7 +31,7 @@ Takvim tarihleri hedef niteliğindedir. Yetiştirmek için güvenlikten, veri b�
 - Repository: mPekmen/pekmen-one
 - Lisans: AGPL-3.0
 - Repository görünürlüğü: Public
-- Geliştirme dalı: codex/pekmen-one-v2
+- Geliştirme kapsamı: Android V2
 - Bilinen son hotfix commit: 3f5acd4
 - Mevcut uygulama sürümü: 2.2.0-debug
 - Hedef cihaz: Samsung Galaxy S26 Ultra
