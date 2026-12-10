@@ -4,7 +4,7 @@ Ana plan [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md) dosyasında. Aktif gelişti
 
 ## Faz 1 · V2.2 stabilizasyonu
 
-- Dal `codex/pekmen-one-v2`. Faz 1'in son kaynak commit'i `fe6aee1`, başlangıç hotfix'i `3f5acd4`.
+- Android V2 geliştirme dalı. Faz 1'in son kaynak commit'i `fe6aee1`, başlangıç hotfix'i `3f5acd4`.
 - APK doğrulaması birinci taraf DEX sınıflarını, imzayı ve SHA-256'yı kontrol ediyor. ADB smoke testi kurulmuş debug paketini beklenen APK ile eşleştirebiliyor. Python regresyonu 3/3 geçti.
 - PostgreSQL 18.3 üzerinde iki boş sentetik veritabanında dokuz migration ve beş SQL testi geçti. Eski otomatik API grant'leriyle hata düzeltmeden önce yeniden üretildi. Test rolünde RLS'nin etkinliği ayrıca doğrulandı.
 - Staging betiği bir yazma yapmadan önce iki ayrı hesabı doğruluyor. Çevrimdışı test geçti. Çıkışta bekleyen senkronizasyon değişiklikleri için TR/EN uyarısının iki Compose testi geçti.
