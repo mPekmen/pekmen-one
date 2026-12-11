@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.LocalDate
 
 class InsightsPeriodsTest {
@@ -63,6 +64,26 @@ class InsightsPeriodsTest {
         assertEquals(90, summaries.getValue(InsightsPeriod.WEEK).goalMinutes(InsightsPeriod.WEEK))
         assertNull(summaries.getValue(InsightsPeriod.MONTH).goalMinutes(InsightsPeriod.MONTH))
         assertTrue(summaries.values.all { it.targets?.selfRating == 2 })
+    }
+
+    @Test
+    fun skillGoalProgressDoesNotRoundUpToCompletion() {
+        val skill = SkillPractice("reading", "Reading", 0L, targets = SkillTargets(1, 120, 3))
+        assertEquals(SkillGoalProgress(1, 60L, BigDecimal("0.00")), skill.goalProgress(InsightsPeriod.DAY))
+        assertEquals(
+            SkillGoalProgress(120, 1L, BigDecimal("0.99")),
+            skill.copy(focusSeconds = 7199L).goalProgress(InsightsPeriod.WEEK)
+        )
+        assertEquals(
+            SkillGoalProgress(120, 0L, BigDecimal("1.00")),
+            skill.copy(focusSeconds = 7200L).goalProgress(InsightsPeriod.WEEK)
+        )
+        assertEquals(
+            SkillGoalProgress(1, 0L, BigDecimal("1.50")),
+            skill.copy(focusSeconds = 90L).goalProgress(InsightsPeriod.DAY)
+        )
+        assertNull(skill.goalProgress(InsightsPeriod.MONTH))
+        assertNull(skill.copy(targets = SkillTargets(selfRating = 3)).goalProgress(InsightsPeriod.DAY))
     }
 
     @Test
