@@ -31,7 +31,7 @@ internal class PersonalCloudSync(
         .distinctUntilChanged()
     val lastSuccessful = storage.preferences.lastCloudSync
 
-    suspend fun recover(session: AuthSessionRecord): PersonalSetup? {
+    suspend fun recover(session: AuthSessionRecord, pullOnly: Boolean = false): PersonalSetup? {
         remote.checkCompatibility(session.accessToken).getOrThrow()
         val snapshot = recovery.read(session.accessToken, storage.accountId).getOrThrow()
         if (snapshot == null) {
@@ -43,7 +43,7 @@ internal class PersonalCloudSync(
             check(!hasHistory) { "Cloud history has no recovery manifest" }
             return null
         }
-        engine.sync(session).getOrThrow()
+        if (pullOnly) engine.restoreFromCloud(session).getOrThrow() else engine.sync(session).getOrThrow()
         storage.preferences.savePersonalSetup(snapshot.setup, true, snapshot.revision, snapshot.preferences)
         return snapshot.setup
     }

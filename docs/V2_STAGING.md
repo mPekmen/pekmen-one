@@ -24,7 +24,7 @@ An unconfigured CI build intentionally cannot enter the app. To opt in to downlo
 
 These values are public in the APK. Never use a service-role key, server secret, OAuth client secret or production signing key. Review project access and RLS before enabling public previews. Use synthetic accounts only.
 
-The same-repository Android preview push workflow first runs normal verification and local PostgreSQL/RLS tests, then requires the public variables, builds a separate debug APK with sync disabled, tests its signed-out launch, and verifies its manifest and signature. Missing variables prevent the preview artifact from being uploaded. A successful upload does not verify hosted login, signup, Android App Links, or persistent signing across builds. Those require separate device acceptance.
+The same-repository Android preview push workflow first runs normal verification and local PostgreSQL/RLS tests, then requires the public variables, builds a separate debug APK with sync disabled, tests its signed-out launch, and verifies its manifest and signature. Missing variables prevent the preview artifact from being uploaded. Existing accounts on a fresh install can restore their account manifest and history through authenticated read-only cloud operations even with ongoing sync disabled. Recovery refuses to overwrite queued local mutations; it does not push records or upload a recovery snapshot. A failed read does not authorize new onboarding. A successful upload does not verify hosted login, signup, Android App Links, or persistent signing across builds. Those require separate device acceptance.
 
 ## Staging verification
 
