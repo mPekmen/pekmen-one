@@ -14,7 +14,18 @@ try {
     $untracked = @(git -c core.quotePath=false ls-files --others --exclude-standard)
     $allFiles = @($tracked + $untracked | Select-Object -Unique)
     $forbiddenPattern = '(^|/)(local\.properties|\.env(\..*)?|supabase\.properties|secrets\.properties|google-services\.json)$|\.(jks|keystore|pepk|pem|key|p12|apk|aab)$'
-    $forbidden = $allFiles | Where-Object { $_ -match $forbiddenPattern }
+    # Permit only the tracked, empty public configuration template; all real .env files remain forbidden.
+    $templatePath = "web/.env.example"
+    $emptyWebTemplate = $false
+    if (($tracked -ccontains $templatePath) -and (Test-Path -LiteralPath $templatePath -PathType Leaf)) {
+        $templateLines = @(Get-Content -LiteralPath $templatePath)
+        $emptyWebTemplate = ($templateLines.Count -eq 2) -and
+            ($templateLines[0] -ceq "NEXT_PUBLIC_SUPABASE_URL=") -and
+            ($templateLines[1] -ceq "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=")
+    }
+    $forbidden = $allFiles | Where-Object {
+        ($_ -match $forbiddenPattern) -and -not (($_ -ceq $templatePath) -and $emptyWebTemplate)
+    }
     if ($forbidden) {
         Write-Error ("Forbidden sensitive/binary files present in repository:`n" + ($forbidden -join "`n"))
     }

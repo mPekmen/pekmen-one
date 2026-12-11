@@ -37,4 +37,5 @@ jobs:
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
-          deny-licenses: GPL-2.0, Proprietary
+          # Keep the reviewed Android allowlist. Additional web licenses require separate review.
+          allow-licenses: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, EPL-2.0, Unicode-3.0, Unicode-DFS-2016

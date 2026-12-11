@@ -3,9 +3,9 @@ name: Web CI
 on:
   push:
     branches: [main, "feat/**"]
-    paths: ["web/**", ".github/workflows/web-ci.yml"]
+    paths: ["web/**", ".github/workflows/web-ci.yml", "scripts/verify-security.ps1"]
   pull_request:
-    paths: ["web/**", ".github/workflows/web-ci.yml"]
+    paths: ["web/**", ".github/workflows/web-ci.yml", "scripts/verify-security.ps1"]
   workflow_dispatch:
     inputs:
       publish:

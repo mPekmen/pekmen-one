@@ -17,7 +17,7 @@ test('a conflicting server winner is distinguished from a replay',()=>{
  assert.equal(sameWinningPayload({id:'a',title:'Other'},request),false);
 });
 
-import {isPublicSupabaseKey} from '../app/public-config.ts';
+import {isPublicSupabaseKey,validatePublicSupabaseConfig} from '../app/public-config.ts';
 test('public key guard rejects privileged and malformed credentials',()=>{
  const jwt=role=>'e30.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.signature';
  assert.equal(isPublicSupabaseKey('sb_publishable_example'),true);
@@ -25,4 +25,19 @@ test('public key guard rejects privileged and malformed credentials',()=>{
  assert.equal(isPublicSupabaseKey(jwt('anon')),true);
  assert.equal(isPublicSupabaseKey(jwt('service_role')),false);
  assert.equal(isPublicSupabaseKey('not-a-key'),false);
+});
+
+test('build configuration accepts public root origins and rejects unsafe or incomplete inputs',()=>{
+ const key='sb_publishable_fixture';
+ const root='https://fixture.supabase.co';
+ assert.doesNotThrow(()=>validatePublicSupabaseConfig(root,key));
+ assert.doesNotThrow(()=>validatePublicSupabaseConfig('http://127.0.0.1:54321',key));
+ for(const url of [undefined,'','not-a-url','http://fixture.supabase.co',
+   root+'/rest/v1',root+'?q=1',root+'#fragment','https://user:pass@fixture.supabase.co']){
+   assert.throws(()=>validatePublicSupabaseConfig(url,key),/Supabase/);
+ }
+ const jwt='e30.'+Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url')+'.signature';
+ for(const bad of [undefined,'','sb_secret_example',jwt]){
+   assert.throws(()=>validatePublicSupabaseConfig(root,bad),/public client key/);
+ }
 });

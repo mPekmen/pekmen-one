@@ -19,3 +19,8 @@ Scope: static source review of 470a71c and its Supabase migrations, not a penetr
 
 ## Sports
 Separate opt-in module following Android master roadmap. Workout templates, exercise types, sets/reps/load/time, history and PRs first. Body measurements and health/photographs require explicit per-type cloud consent, data minimization, account isolation and deletion/export. No health-data schema or live migrations added here.
+
+## Build and dependency policy follow-up
+- Production-mode static builds validate public client configuration in next.config.ts before bundling. Synthetic fixtures and negative tests cover missing or privileged keys and malformed origins. Hosted authentication remains a separate gate.
+- GitHub dependency review uses the existing reviewed Android SPDX allowlist instead of the invalid Proprietary identifier. Existing web lockfile licenses require their own distribution/notice review (including fonts, native build tooling and data licenses); no blanket exception is granted. The dependency diff check is not a full license audit.
+- The web workflow also runs when the shared security verification script changes. Browser and deployment acceptance remain separate; no publication is authorized by this change.
