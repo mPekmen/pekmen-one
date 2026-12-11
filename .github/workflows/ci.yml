@@ -65,6 +65,31 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-security.ps1 -SkipGitleaks -AllowCloudPermissions -RequireManifest
 
+      - name: Prepare Android preview candidate
+        if: github.event_name == 'push' && github.repository == 'mPekmen/pekmen-one' && (github.ref == 'refs/heads/feat/android-v2' || github.ref == 'refs/heads/feat/android-preview-download')
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/pekmen-one-preview"
+          mkdir -p "$output"
+          cp app/build/outputs/apk/debug/app-debug.apk "$output/pekmen-one-v2-preview.apk"
+          cd "$output"
+          sha256sum pekmen-one-v2-preview.apk > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
+
+      - name: Upload Android preview candidate
+        if: github.event_name == 'push' && github.repository == 'mPekmen/pekmen-one' && (github.ref == 'refs/heads/feat/android-v2' || github.ref == 'refs/heads/feat/android-preview-download')
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-preview-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/pekmen-one-preview/pekmen-one-v2-preview.apk
+            ${{ runner.temp }}/pekmen-one-preview/SHA256SUMS
+            ${{ runner.temp }}/pekmen-one-preview/SOURCE_SHA
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@v4
