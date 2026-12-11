@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -68,7 +69,7 @@ class PekmenNavigationSmokeTest {
             }
         }
 
-        composeRule.onNodeWithText("Start focus").performScrollTo().assertIsDisplayed()
+        assertFocusStartIsVisible(profile = "Study", start = "Start focus")
         composeRule.onNodeWithText("Learning").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Organize what you study").fetchSemanticsNodes().isNotEmpty()
@@ -146,7 +147,7 @@ class PekmenNavigationSmokeTest {
             }
         }
 
-        composeRule.onNodeWithText("Odağı başlat").performScrollTo().assertIsDisplayed()
+        assertFocusStartIsVisible(profile = "Çalışma", start = "Odağı başlat")
         composeRule.onNodeWithText("Öğrenme").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Çalıştığınız konuları düzenleyin").fetchSemanticsNodes().isNotEmpty()
@@ -196,7 +197,7 @@ class PekmenNavigationSmokeTest {
             }
         }
 
-        composeRule.onNodeWithText("Start focus").performScrollTo().assertIsDisplayed()
+        assertFocusStartIsVisible(profile = "Study", start = "Start focus")
         composeRule.onNodeWithText("Learning").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Organize what you study").fetchSemanticsNodes().isNotEmpty()
@@ -216,5 +217,14 @@ class PekmenNavigationSmokeTest {
         }
         composeRule.onNodeWithText("Settings").performClick()
         composeRule.onNodeWithText("Dark (Midnight Violet)").assertIsDisplayed()
+    }
+
+    private fun assertFocusStartIsVisible(profile: String, start: String) {
+        // The initial layout has no seeded profile and can shift when repository state arrives.
+        val selectedProfile = hasText(profile) and isSelected()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodes(selectedProfile).fetchSemanticsNodes().size == 1
+        }
+        composeRule.onNodeWithText(start).performScrollTo().assertIsDisplayed()
     }
 }
