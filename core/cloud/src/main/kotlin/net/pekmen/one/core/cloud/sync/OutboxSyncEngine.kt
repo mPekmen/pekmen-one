@@ -117,8 +117,16 @@ class OutboxSyncEngine(
         )
     }
 
+    suspend fun sync(session: AuthSessionRecord): Result<Int> = runSync(session, pushPending = true)
+
+    /** Restore a fresh account's local records without transmitting any local mutations. */
+    suspend fun restoreFromCloud(session: AuthSessionRecord): Result<Int> = runSync(session, pushPending = false)
+
     @Suppress("TooGenericExceptionCaught") // A sync attempt returns validated transport and local storage failures.
-    suspend fun sync(session: AuthSessionRecord): Result<Int> = withContext(ioDispatcher) {
+    private suspend fun runSync(
+        session: AuthSessionRecord,
+        pushPending: Boolean
+    ): Result<Int> = withContext(ioDispatcher) {
         val gate = rlsGateProvider?.currentGateStatus()
         if (gate != null && !gate.isLiveCloudEnabled) {
             return@withContext Result.failure(CloudRlsGatedException(gate))
@@ -127,7 +135,14 @@ class OutboxSyncEngine(
             runtimeStatus.value = runtimeStatus.value.copy(isSyncing = true, lastError = null)
             try {
                 checkCompatibility?.invoke(session)?.getOrThrow()
-                val pushedCount = pushAllPending(session).getOrThrow()
+                val pushedCount = if (pushPending) {
+                    pushAllPending(session).getOrThrow()
+                } else {
+                    check(syncOutboxDao.countPendingForOwner(session.userId) == 0) {
+                        "Account restore cannot replace pending local changes"
+                    }
+                    0
+                }
                 val pulledCount = pullAllTables(session).getOrThrow()
                 runtimeStatus.value = SyncRuntimeSnapshot(lastSyncedWallMs = timeProvider.wallTimeMs())
                 Result.success(pushedCount + pulledCount)
