@@ -2,9 +2,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [ main, "feat/**", "codex/**" ]
+    branches: [ main, "feat/**" ]
   pull_request:
-    branches: [ main, "codex/**" ]
+    branches: [ main, "feat/**" ]
 
 permissions:
   contents: read
