@@ -21,6 +21,8 @@ import net.pekmen.one.core.data.TopicPracticeHistory
 import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.model.BuiltInProfileSlug
 import net.pekmen.one.core.model.SkillTargets
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -58,6 +60,21 @@ data class SkillPractice(
         InsightsPeriod.WEEK -> targets?.weeklyMinutes
         InsightsPeriod.MONTH -> null
     }
+}
+
+internal data class SkillGoalProgress(
+    val targetMinutes: Int,
+    val remainingSeconds: Long,
+    val displayFraction: BigDecimal
+)
+
+internal fun SkillPractice.goalProgress(period: InsightsPeriod): SkillGoalProgress? {
+    val minutes = goalMinutes(period) ?: return null
+    val targetSeconds = minutes * 60L
+    val actualSeconds = focusSeconds.coerceAtLeast(0L)
+    // Whole displayed percentages must not reach 100% before the actual duration does.
+    val fraction = BigDecimal.valueOf(actualSeconds).divide(BigDecimal.valueOf(targetSeconds), 2, RoundingMode.DOWN)
+    return SkillGoalProgress(minutes, (targetSeconds - actualSeconds).coerceAtLeast(0L), fraction)
 }
 
 internal fun InsightsPeriod.startOn(today: LocalDate): LocalDate = when (this) {
@@ -225,9 +242,18 @@ private fun SkillPracticeRows(skills: List<SkillPractice>, period: InsightsPerio
 
 @Composable
 private fun SkillTargetFacts(skill: SkillPractice, period: InsightsPeriod, percentFormat: NumberFormat) {
-    skill.goalMinutes(period)?.let { minutes ->
-        val achieved = percentFormat.format(skill.focusSeconds / (minutes * 60.0))
-        Text(stringResource(R.string.insights_skill_goal_progress, minutes, achieved))
+    val context = LocalContext.current
+    skill.goalProgress(period)?.let { progress ->
+        val achieved = percentFormat.format(progress.displayFraction)
+        Text(stringResource(R.string.insights_skill_goal_progress, progress.targetMinutes, achieved))
+        if (progress.remainingSeconds == 0L) {
+            Text(stringResource(R.string.insights_skill_goal_reached))
+        } else {
+            Text(stringResource(
+                R.string.insights_skill_goal_remaining,
+                PekmenFormatters.formatHumanDuration(context, progress.remainingSeconds)
+            ))
+        }
     }
     skill.targets?.selfRating?.let { rating ->
         Text(stringResource(R.string.insights_skill_self_rating, rating, SkillTargets.MAX_RATING))
