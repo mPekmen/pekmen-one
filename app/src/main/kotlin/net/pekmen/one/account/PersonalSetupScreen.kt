@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,6 +40,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import net.pekmen.one.R
+import net.pekmen.one.core.designsystem.format.PekmenFormatters
 import net.pekmen.one.core.designsystem.format.localizedName
 import net.pekmen.one.core.model.FocusProfile
 import net.pekmen.one.core.model.BuiltInProfileSlug
@@ -50,7 +52,12 @@ internal fun PersonalSetupScreen(accounts: PekmenAccounts, active: AccountAccess
     val account = active.account
     val action = rememberAccountAction()
     var draft by remember(account) {
-        mutableStateOf(active.setup.copy(name = active.setup.name.ifBlank { account.name.orEmpty() }))
+        mutableStateOf(
+            active.setup.copy(
+                name = active.setup.name.ifBlank { account.name.orEmpty() },
+                step = active.setup.step.coerceIn(0, 2)
+            )
+        )
     }
     var legacyCount by remember(account) { mutableIntStateOf(0) }
     var legacyDialog by remember { mutableStateOf(false) }
@@ -103,11 +110,13 @@ internal fun PersonalSetupScreen(accounts: PekmenAccounts, active: AccountAccess
                 SetupPermissions()
             }
         }
+        val validFocus = draft.purpose.isNotBlank() && draft.categories.isNotEmpty() &&
+            draft.hasValidGoals() && profiles.any { it.id == draft.profileId }
         val ready = when (draft.step) {
             0 -> draft.hasValidIdentity()
-            1 -> draft.purpose.isNotBlank() && draft.categories.isNotEmpty() && draft.hasValidGoals() &&
-                profiles.any { it.id == draft.profileId }
-            else -> true
+            1 -> validFocus
+            2 -> validFocus && draft.hasValidIdentity()
+            else -> false
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = moveBack, enabled = !action.busy) {
@@ -152,7 +161,12 @@ private fun SetupReview(draft: PersonalSetup, profiles: List<FocusProfile>) {
     Text(stringResource(R.string.setup_review), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.setup_review_identity, draft.name, draft.username))
     Text(draft.purpose)
-    Text(stringResource(R.string.setup_review_goals, draft.dailyGoalMinutes, draft.weeklyGoalMinutes))
+    val context = LocalContext.current
+    Text(stringResource(
+        R.string.setup_review_goals,
+        PekmenFormatters.formatHumanDuration(context, draft.dailyGoalMinutes * 60L),
+        PekmenFormatters.formatHumanDuration(context, draft.weeklyGoalMinutes * 60L)
+    ))
     val profile = profiles.firstOrNull { it.id == draft.profileId }
     if (profile != null) Text(profile.localizedName())
 }
@@ -175,8 +189,18 @@ private fun SetupFocusForm(draft: PersonalSetup, profiles: List<FocusProfile>, u
             )
         }
     }
-    SetupGoalField(draft.dailyGoalMinutes, { update(draft.copy(dailyGoalMinutes = it)) }, R.string.setup_daily)
-    SetupGoalField(draft.weeklyGoalMinutes, { update(draft.copy(weeklyGoalMinutes = it)) }, R.string.setup_weekly)
+    val dailyError = if (draft.hasValidDailyGoal()) null else R.string.setup_daily_range
+    val weeklyError = when {
+        draft.weeklyGoalMinutes !in 1..PersonalSetup.MAX_WEEKLY_MINUTES -> R.string.setup_weekly_range
+        draft.hasValidDailyGoal() && !draft.hasValidWeeklyGoal() -> R.string.setup_weekly_below_daily
+        else -> null
+    }
+    SetupGoalField(
+        draft.dailyGoalMinutes, { update(draft.copy(dailyGoalMinutes = it)) }, R.string.setup_daily, dailyError
+    )
+    SetupGoalField(
+        draft.weeklyGoalMinutes, { update(draft.copy(weeklyGoalMinutes = it)) }, R.string.setup_weekly, weeklyError
+    )
     Message(R.string.setup_profile)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         profiles.forEach { profile ->
@@ -190,11 +214,19 @@ private fun SetupFocusForm(draft: PersonalSetup, profiles: List<FocusProfile>, u
 }
 
 @Composable
-private fun SetupGoalField(minutes: Int, setMinutes: (Int) -> Unit, label: Int) {
+internal fun SetupGoalField(minutes: Int, setMinutes: (Int) -> Unit, @StringRes label: Int, @StringRes error: Int?) {
+    val context = LocalContext.current
     OutlinedTextField(
         value = if (minutes == 0) "" else minutes.toString(),
-        onValueChange = { raw -> setMinutes(raw.filter(Char::isDigit).take(5).toIntOrNull() ?: 0) },
+        onValueChange = { raw ->
+            if (raw.length <= 5 && raw.all(Char::isDigit)) setMinutes(raw.toIntOrNull() ?: 0)
+        },
         label = { Text(stringResource(label)) },
+        isError = error != null,
+        supportingText = {
+            Text(if (error != null) stringResource(error) else
+                PekmenFormatters.formatHumanDuration(context, minutes * 60L))
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         modifier = Modifier.fillMaxWidth()

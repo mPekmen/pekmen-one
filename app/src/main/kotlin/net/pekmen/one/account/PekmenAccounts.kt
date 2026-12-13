@@ -64,6 +64,7 @@ internal class PekmenAccounts(
     private val accessState = MutableStateFlow<AccountAccess>(AccountAccess.Restoring)
     private val lock = Mutex()
     private val syncLock = Mutex()
+    private val recoveryConfig = config
     private val syncConfig = config.takeIf { syncEnabled }
     private val syncScheduler = JobSchedulerSyncScheduler(context)
     private val syncState = MutableStateFlow(PersonalSyncStatus())
@@ -317,9 +318,12 @@ internal class PekmenAccounts(
         val publicAccount = ActiveAccount(id, record.email, record.displayName, container, cloud)
         session = record
         scheduleExpiry(record)
-        val saved = if (!local.completed && cloud != null) {
+        val recoveryCloud = if (local.completed) null else cloud ?: recoveryConfig?.let {
+            PersonalCloudSync(it, storage, SystemTimeProvider(context))
+        }
+        val saved = if (recoveryCloud != null) {
             try {
-                cloud.recover(freshRecord()) ?: local
+                recoveryCloud.recover(freshRecord(), pullOnly = cloud == null) ?: local
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

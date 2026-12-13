@@ -8,6 +8,7 @@ import net.pekmen.one.core.cloud.sync.ConflictWinner
 import net.pekmen.one.core.cloud.sync.InMemoryAuthBackendGateway
 import net.pekmen.one.core.cloud.sync.InMemoryRlsServerTestDouble
 import net.pekmen.one.core.cloud.sync.MutableTestTimeProvider
+import net.pekmen.one.core.cloud.sync.OutboxSyncEngine
 import net.pekmen.one.core.cloud.sync.RlsAuthorizationException
 import net.pekmen.one.core.cloud.sync.SyncConflictCandidate
 import net.pekmen.one.core.cloud.sync.SyncConflictResolver
@@ -127,6 +128,39 @@ class CloudOutboxSyncTest {
         assertEquals(25, reader.repo.triggerSyncNow().getOrThrow())
         assertEquals(subjectRequests[1], subjectRequests[2])
         assertEquals(45, subjects.first().map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun readOnlyRestorePullsAccountHistoryWithoutPushingOrDiscardingPendingChanges() = runTest {
+        val owner = CloudTestHarness.ALICE_ID
+        val email = CloudTestHarness.ALICE_EMAIL
+        val otp = CloudTestHarness.ALICE_OTP
+        authGateway.registerAccount(email, owner, "Alice", otp)
+        val writer = harness.createClient(this)
+        harness.signInClient(writer, email, otp)
+        val now = timeProvider.wallTimeMs()
+        val remoteId = UuidV7.generate(now)
+        harness.insertOwnedSubject(writer.db, remoteId, owner, "Remote subject", now)
+        writer.repo.triggerSyncNow().getOrThrow()
+
+        val reader = harness.createClient(this)
+        harness.signInClient(reader, email, otp)
+        val session = requireNotNull(reader.vault.readSession())
+        val engine = OutboxSyncEngine(
+            database = reader.db, remoteGateway = server, rlsGateProvider = null,
+            timeProvider = timeProvider, checkCompatibility = { Result.success(Unit) }
+        )
+        assertEquals(1, engine.restoreFromCloud(session).getOrThrow())
+        assertEquals("Remote subject", reader.db.learningDao().getSubjectById(remoteId)?.title)
+        assertEquals(0, reader.db.syncOutboxDao().countPendingForOwner(owner))
+
+        val pendingId = UuidV7.generate(now + 1L)
+        harness.insertOwnedSubject(reader.db, pendingId, owner, "Local pending subject", now + 1L)
+        assertTrue(engine.restoreFromCloud(session).isFailure)
+        assertEquals(1, reader.db.syncOutboxDao().countPendingForOwner(owner))
+        assertEquals("Local pending subject", reader.db.learningDao().getSubjectById(pendingId)?.title)
+        assertEquals(1, server.statsForUser(owner).totalRows)
+        assertEquals(1, server.statsForUser(owner).ledgerSize)
     }
 
     @Test

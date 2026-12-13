@@ -1,5 +1,5 @@
 # Run with PowerShell 7 and a configured Android SDK, JDK, and Python 3.
-param([switch]$Offline)
+param([switch]$Offline, [switch]$ConfiguredPreview)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -10,6 +10,23 @@ try {
         '-Pkotlin.compiler.execution.strategy=in-process', '-Pkotlin.incremental=false',
         '-Ppekmen.cloudEnabled=true', '-Ppekmen.syncEnabled=false')
     if ($Offline) { $flags += '--offline' }
+    if ($ConfiguredPreview) {
+        $url = $env:PEKMEN_PREVIEW_SUPABASE_URL
+        $key = $env:PEKMEN_PREVIEW_SUPABASE_PUBLISHABLE_KEY
+        $hostName = $env:PEKMEN_PREVIEW_AUTH_REDIRECT_HOST
+        if ($url -cnotmatch '^https://[a-z0-9-]+\.supabase\.co/?$') {
+            throw 'A valid HTTPS Supabase preview project URL is required.'
+        }
+        if ($key -cnotmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
+            throw 'Only a public Supabase publishable key is accepted for preview builds.'
+        }
+        if ($hostName -notmatch '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$' -or
+            $hostName -match '\.invalid$') {
+            throw 'A valid preview authentication redirect hostname is required.'
+        }
+        $flags += @("-Ppekmen.supabaseUrl=$url", "-Ppekmen.supabasePublishableKey=$key",
+            "-Ppekmen.authRedirectHost=$hostName")
+    }
 
     $rootPrefix = $root + [IO.Path]::DirectorySeparatorChar
     $buildPaths = @('build', 'app/build') +
@@ -33,6 +50,11 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $apk = Join-Path $root 'app/build/outputs/apk/debug/app-debug.apk'
+    if ($ConfiguredPreview) {
+        $env:PEKMEN_PREVIEW_REQUIRED = 'true'
+        & $wrapper @flags :app:testDebugUnitTest --tests net.pekmen.one.AccountGateLaunchTest
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
     & (Join-Path $PSScriptRoot 'verify-apk-signature.ps1') -Apk $apk
 } finally {
     Pop-Location
