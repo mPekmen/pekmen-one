@@ -16,10 +16,16 @@ data class PersonalSetup(
     fun hasValidIdentity(): Boolean =
         name.trim().length in 1..80 && username.trim().matches(usernamePattern)
 
-    fun hasValidGoals(): Boolean =
-        dailyGoalMinutes in 1..1_440 && weeklyGoalMinutes in dailyGoalMinutes..10_080
+    fun hasValidDailyGoal(): Boolean = dailyGoalMinutes in 1..MAX_DAILY_MINUTES
+
+    fun hasValidWeeklyGoal(): Boolean =
+        weeklyGoalMinutes in 1..MAX_WEEKLY_MINUTES && weeklyGoalMinutes >= dailyGoalMinutes
+
+    fun hasValidGoals(): Boolean = hasValidDailyGoal() && hasValidWeeklyGoal()
 
     companion object {
+        const val MAX_DAILY_MINUTES = 1_440
+        const val MAX_WEEKLY_MINUTES = 10_080
         private val usernamePattern = Regex("[a-zA-Z0-9_]{3,24}")
     }
 }

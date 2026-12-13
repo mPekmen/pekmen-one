@@ -130,7 +130,7 @@ jobs:
   preview:
     name: Build configured Android preview
     needs: [verify, postgres]
-    if: github.event_name == 'push' && github.repository == 'mPekmen/pekmen-one' && (github.ref == 'refs/heads/feat/android-v2' || github.ref == 'refs/heads/feat/android-preview-download')
+    if: github.event_name == 'push' && github.repository == 'mPekmen/pekmen-one' && (github.ref == 'refs/heads/feat/android-v2' || github.ref == 'refs/heads/feat/android-preview-download' || github.ref == 'refs/heads/feat/android-v2-candidate')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
